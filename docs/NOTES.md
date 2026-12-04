@@ -19,3 +19,4 @@
 - API ルートは `install:api` を使わず手で有効化した（Sanctum を入れないため）。routes/api.php を作り、bootstrap/app.php の withRouting に `api:` を足しただけ。api グループに throttle は付かないので、負荷試験で 429 は出ない
 - config/database.php の mysql の照合順序の既定値が `utf8mb4_unicode_ci` だったので、プランに合わせて `utf8mb4_0900_ai_ci` にした。あわせて `'timezone' => '+00:00'` を足した。Laravel は接続時に NAMES・time_zone・sql_mode を 1 つの `SET` 文にまとめて送るので、往復は増えない。Laravel Cloud では DB_* が環境変数で入るため、.env ではなく config の既定値で直している
 - Laravel 13 の `php artisan test` と `pint --test` は、Claude Code から実行すると 1 行の JSON（`{"tool":"phpunit","result":"passed",...}`）で結果を返した。エージェントからの実行を検知して出力を変えているようだ
+- シードの処理は app/Actions/SeedBenchData.php にまとめ、DatabaseSeeder から呼ぶ（/api/bench/reset からも呼ぶ予定）。プランが id を決めているのはイベントだけだが、チケットも id を明示し、(event_id, n) の順に 1〜501 を振った（event 2 の 1 件目が id=1、event 52 の 1 件目が id=501）。Rust 版も同じ規則にする。created_at / updated_at は投入時刻で、全行同じ値
