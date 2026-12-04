@@ -39,3 +39,5 @@
 - endroid の PNG は 16 色のパレットで書き出され、getimagesize では bits=1 だった。Rust の image クレートで 8bit グレースケールにすると、PNG のエンコードの手間とサイズが変わるので、Rust 版で何ビットになるかも記録する
 - ローカル（php artisan serve、1 並列）で QR 1 枚の応答は 30ms 前後
 - 応答には Laravel 標準の `Cache-Control: no-cache, private` が付く
+- テストは tests/Feature/ReserveTicketTest.php の 3 本（test_rejects_when_sold_out / test_rejects_duplicate_email / test_dispatches_mail_job_on_success）。Rust 版も同じ名前にする。ReserveTicket から定員の条件やジョブの dispatch を消すと、対応するテストが落ちることを確認した
+- RefreshDatabase のテスト用トランザクションの中でも、afterCommit のジョブはアプリ側のトランザクションのコミットで積まれる（Laravel がテスト用のトランザクションを数えない）。Queue::fake() でも 1 件として記録された
