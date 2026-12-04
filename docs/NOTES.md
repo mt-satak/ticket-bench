@@ -9,3 +9,53 @@
 - Rust は rustup で 1.100.1（stable）を入れた。プランの「1.99 以上」を満たす
 - k6 は Homebrew で 2.4.0
 - Laravel Rust の既定 DB は PostgreSQL。MySQL にするには Cargo.toml の laravel-rust の feature を `database-postgres` から `database-mysql` に替える（公式ドキュメントの Installation）
+
+## PHP 版
+
+- `laravel new php --php --database=mysql --phpunit --no-boost --no-node` で Laravel 13.45.0 が入った。`--no-boost` でも php/ に CLAUDE.md と AGENTS.md（同じ内容）が置かれ、中身は「作業の前に Laravel Boost をインストールせよ」というエージェント向けの初期案内だった。Boost は入れない方針なので両方削除し、指示はルートの CLAUDE.md に一本化した
+- 生成された .env の DB_DATABASE はディレクトリ名の `php`、DB_PASSWORD は空だった
+- bootstrap/app.php には最初から `shouldRenderJsonWhen(fn ($request) => $request->is('api/*') || $request->expectsJson())` が入っていて、/api/* の例外は JSON で返る
+- `php artisan install:api` は必ず laravel/sanctum（または --passport で Passport）を入れる。Sanctum を入れないオプションはない
+- API ルートは `install:api` を使わず手で有効化した（Sanctum を入れないため）。routes/api.php を作り、bootstrap/app.php の withRouting に `api:` を足しただけ。api グループに throttle は付かないので、負荷試験で 429 は出ない
+- config/database.php の mysql の照合順序の既定値が `utf8mb4_unicode_ci` だったので、プランに合わせて `utf8mb4_0900_ai_ci` にした。あわせて `'timezone' => '+00:00'` を足した。Laravel は接続時に NAMES・time_zone・sql_mode を 1 つの `SET` 文にまとめて送るので、往復は増えない。Laravel Cloud では DB_* が環境変数で入るため、.env ではなく config の既定値で直している
+- Laravel 13 の `php artisan test` と `pint --test` は、Claude Code から実行すると 1 行の JSON（`{"tool":"phpunit","result":"passed",...}`）で結果を返した。エージェントからの実行を検知して出力を変えているようだ
+- シードの処理は app/Actions/SeedBenchData.php にまとめ、DatabaseSeeder から呼ぶ（/api/bench/reset からも呼ぶ予定）。プランが id を決めているのはイベントだけだが、チケットも id を明示し、(event_id, n) の順に 1〜501 を振った（event 2 の 1 件目が id=1、event 52 の 1 件目が id=501）。Rust 版も同じ規則にする。created_at / updated_at は投入時刻で、全行同じ値
+- 一覧は `EventResource::collection($paginator->getCollection())->additional(['meta' => [...]])` で `data` と `meta` だけの形にした。仕様にない端のケースは、Laravel では次の挙動になる（Rust 版も合わせるか、違いを記録する）
+  - `?page=4`（範囲外）：200、`data` は空配列、`meta.current_page` は 4
+  - `?page=abc` や `?page=0`：1 ページ目として扱う
+- 日時は `toIso8601ZuluString()` で `2027-01-01T00:00:00Z`（マイクロ秒なし）。Laravel 標準のシリアライズは `.000000Z` が付くので使わない
+- 404 は bootstrap/app.php の `render(NotFoundHttpException)` で /api/* だけ `{"message": "Not Found"}` にした。標準では "No query results for model [App\\Models\\Event] 9999." や "The route api/nope could not be found." になる
+- 申し込みはプランのコードどおり ReserveTicket で条件付き UPDATE → INSERT。重複の 422 は UniqueConstraintViolationException を捕まえて ValidationException に変える。重複時はトランザクションがロールバックされ、reserved_count は増えない（curl で確認）
+- SoldOutException は `ShouldntReport` を実装し、ログに書かないようにした。殺到時に 409 が数百回起きても、PHP 側だけログのファイル書き込みが乗らないようにするため。Rust 版も 409 はログに出さない
+- 照合順序 utf8mb4_0900_ai_ci は大文字小文字を区別しないので、`SATAK@example.com` と `satak@example.com` は同じ email として 422 になる。DB の制約で判定しているので Rust 版も同じになる
+- Laravel の JSON は `/` を `\/` にエスケープする（`"qr_url":"\/api\/tickets\/..."`）。JSON としては同じ値。Rust（serde_json）はエスケープしないので、バイト数がわずかに違う
+- ローカルの簡易確認：`PHP_CLI_SERVER_WORKERS=16 php artisan serve` に、人気イベント（定員 100）へ 150 件を 16 並列で送ると、201 が 100 件、409 が 50 件で、定員超過 0 件だった
+- 確認メールのジョブは、ReserveTicket のトランザクションの中で `SendTicketMail::dispatch($ticket)->afterCommit()` で積む。コントローラーで積むと、トランザクションが終わったあとなので afterCommit が意味を持たない。どちらでも、積まれるのはコミット確定後で同じ。Rust 版はプランどおりトランザクションのあとに dispatch する
+- ジョブの payload は 712 バイト（PHP のシリアライズ形式。Ticket は SerializesModels で id だけ保存され、実行時に SELECT で引き直す）
+- メール（TicketIssued）の中身はチケットの値だけ（宛先・件名 "Your ticket"・name・code・QR の相対 URL）。イベントを引くと SELECT が 1 本増えるので入れていない。Rust 版も同じ中身・同じクエリ数（tickets を 1 回引く）にそろえる
+- ジョブ 1 件の処理は、ローカルで 60ms 前後（初回、log メーラーへの書き出し込み）
+- QR は endroid/qr-code 6.2.0（PHP ^8.5 が必須。PHP 8.5 を選んだのでそのまま入った）。PngWriter は GD で描く
+- endroid は `size` の外側に `margin` を足すので、`size: 280, margin: 10` で 300×300px にした。1 モジュールは floor(280 / モジュール数) px で、端数は余白に回して中央に寄せる（RoundBlockSizeMode::Margin）。UUID（36 文字）・誤り訂正 M だと 29×29 モジュール（バージョン 3）、1 モジュール 9px、余白 19〜20px。Rust 版も同じ計算で描く
+- endroid の PNG は 16 色のパレットで書き出され、getimagesize では bits=1 だった。Rust の image クレートで 8bit グレースケールにすると、PNG のエンコードの手間とサイズが変わるので、Rust 版で何ビットになるかも記録する
+- ローカル（php artisan serve、1 並列）で QR 1 枚の応答は 30ms 前後
+- 応答には Laravel 標準の `Cache-Control: no-cache, private` が付く
+- テストは tests/Feature/ReserveTicketTest.php の 3 本（test_rejects_when_sold_out / test_rejects_duplicate_email / test_dispatches_mail_job_on_success）。Rust 版も同じ名前にする。ReserveTicket から定員の条件やジョブの dispatch を消すと、対応するテストが落ちることを確認した
+- RefreshDatabase のテスト用トランザクションの中でも、afterCommit のジョブはアプリ側のトランザクションのコミットで積まれる（Laravel がテスト用のトランザクションを数えない）。Queue::fake() でも 1 件として記録された
+- 計測用エンドポイントは EnsureBenchToken ミドルウェアでガードする。トークンは config/bench.php 経由で読む（Laravel Cloud では config:cache されるので env() を直接呼ばない）。比較は hash_equals。未設定は 404 `{"message":"Not Found"}`、不一致は 403 `{"message":"Forbidden"}`（403 の本文はプランに指定がないので、404 と同じ形にした）
+- reset は `Schema::withoutForeignKeyConstraints()` の中で tickets・events・jobs・job_batches・failed_jobs を TRUNCATE し、SeedBenchData を呼ぶ
+- enqueue は `Queue::bulk()` で 1,000 件ずつ 1 回の INSERT にまとめた。1 件ずつ dispatch すると 10,000 回 INSERT することになる。jobs は 6 列なので、1 文に 10,922 件を超えて入れるとプレースホルダーの上限（65,535）を超える。Rust 版も「まとめて INSERT」にそろえるか、違いを記録する。count は 1〜100,000（範囲外は 422）。チケットが 0 件なら 409（プランに指定なし）
+- ローカルの目安：enqueue 10,000 件は約 2.2 秒（php artisan serve）。1 ワーカー（`queue:work`）で 10,000 件の消化は 165 秒（1 件約 16ms、失敗 0、log に 10,000 通、4.6MB）
+
+## PHP 版（Octane）
+
+- `composer require laravel/octane`（v2.26.0）と `php artisan octane:install --server=frankenphp` で入った。FrankenPHP のバイナリ（206MB）は php/ 直下にダウンロードされ、php/.gitignore に `frankenphp` などが自動で追記された
+- **ダウンロードされた FrankenPHP v1.14.1 は PHP 8.6.0 を内蔵していた**（Caddy v2.11.9）。プランの「PHP 8.5 固定」と食い違うが、ローカルの Octane は動作確認だけに使い、性能の数値は Laravel Cloud（PHP 8.5 のランタイム）でだけ取るので、8.6 のまま使うことにした（利用者の判断）。gd / pdo_mysql / intl は内蔵されている
+- config/octane.php のサーバーの既定値が roadrunner だったので frankenphp にした。.env.example にも `OCTANE_SERVER=frankenphp` を足した
+- アプリ側はリクエストをまたぐ状態（static プロパティやシングルトンにリクエストの値）を持っていないので、コードの変更は不要だった
+- `php artisan octane:start --server=frankenphp --workers=4` で、読み取り・申し込み（201 / 422 / 409）・QR・/api/bench/* が FPM 相当（artisan serve）と同じ結果になった。人気イベントに 150 件を 16 並列で送り、201 が 100 件・409 が 50 件・定員超過 0 件
+- ローカルの目安：QR 1 枚の応答は Octane で 11ms 前後、artisan serve で 30ms 前後。Laravel の起動処理がリクエストごとに走らない分の差
+
+## 契約テスト
+
+- scripts/contract_test.sh は、プランの 8 ケースに /api/health と最初の /api/bench/reset を足した 10 ケース。ステータスコードと JSON のキーの集合（`keys == [...]`）を見る。id・code・日時の値は比べない。BASE_URL はプランに「引数」と「環境変数」の両方の記述があるので、引数を優先し、なければ環境変数を使う。macOS 標準の bash 3.2 でも動く書き方にした（shellcheck の指摘なし）
+- PHP 版に対して、artisan serve（FPM 相当）と Octane の両方で 10 件すべて PASS。トークンを間違えると reset が 403 で FAIL になり、終了コード 1 を返す
