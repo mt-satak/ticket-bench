@@ -1,0 +1,7 @@
+# Rust 実装メモ（目次）
+
+rust/ のコミットごとに、使った Rust の考え方を PHP / Laravel と比べて解説しています（docs/PLAN.md「Rust 実装時の解説ルール」）。
+
+| 連番 | タイトル | コミット |
+| --- | --- | --- |
+| 01 | [Cargo・クレート・feature](01-cargo-crates-features.md) | （コミット後に記入） |

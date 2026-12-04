@@ -2,7 +2,7 @@
 
 - 仕様は docs/PLAN.md の「共通仕様」が正。php/ と rust/ は同じ API・同じステータスコード・同じ形の JSON を返すこと
 - php/: PHP 8.5、Laravel 13、PHPUnit（Pest は使わない）、Pint
-- rust/: Laravel Rust 0.1 ベータ。作業の前に、laravel new が生成したエージェント向けスキルと https://laravel.com/rust/docs を読む
+- rust/: Laravel Rust 0.2 系ベータ（laravel new で入った版。Cargo.lock で固定）。作業の前に、laravel new が生成したエージェント向けスキルと https://laravel.com/rust/docs を読む
 - DB: `docker compose up -d` で MySQL 8.4。PHP は ticket_php、Rust は ticket_rust、テストは *_test
 - 定員制御は PLAN.md の条件付き UPDATE を使う。SELECT ... FOR UPDATE やアプリ側のロックは使わない
 - 性能比較が目的なので、片方だけにキャッシュや最適化を入れない。入れるときは両方に入れて docs/NOTES.md に記録する

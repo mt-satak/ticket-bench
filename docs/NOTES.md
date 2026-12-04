@@ -59,3 +59,17 @@
 
 - scripts/contract_test.sh は、プランの 8 ケースに /api/health と最初の /api/bench/reset を足した 10 ケース。ステータスコードと JSON のキーの集合（`keys == [...]`）を見る。id・code・日時の値は比べない。BASE_URL はプランに「引数」と「環境変数」の両方の記述があるので、引数を優先し、なければ環境変数を使う。macOS 標準の bash 3.2 でも動く書き方にした（shellcheck の指摘なし）
 - PHP 版に対して、artisan serve（FPM 相当）と Octane の両方で 10 件すべて PASS。トークンを間違えると reset が 403 で FAIL になり、終了コード 1 を返す
+
+## Rust 版（環境構築）
+
+- `laravel new rust --rust` で作成（npm install と初回ビルド込みで 170 秒）。**laravel-rust は 0.2.0 だった**（プランは 0.1 系を想定）。12 月 1 日の公開後に 0.2 が出ていた。0.2.0 の破壊的変更は `migrations!` マクロの書き方だけで、雛形は新しい書き方になっている。Cargo.lock で 0.2.0 に固定する
+- 雛形には rust/AGENTS.md（CLAUDE.md は `@AGENTS.md` だけ）と .agents/skills/ の 8 つのスキルが同梱されている。PHP 版の Boost の案内と違い、中身は実際のガイドライン（「Laravel PHP から API を推測するな、同梱ドキュメントを読め」「コメントは最小限」など）なので残して従う。フレームワークのドキュメントは crate に同梱されていて、`.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh` で場所が分かる（~/.cargo/registry/.../laravel-rust-0.2.0/docs、合計 1.5MB）
+- rust-toolchain.toml で 1.100.1 に固定した。中身は stable と同じ版でも、rustup は別のツールチェーンとして初回に自動インストールする
+- Cargo.toml の feature は `["database-postgres", "redis", "sqs"]` を `["database-mysql"]` だけにした（プランの指定どおり。redis と sqs は使わない）。依存クレートは 448 → 405
+- DB の接続は src/config/database.rs で定義する。雛形の `postgres` 接続を `mysql` に替え、`DB_CONNECTION=mysql` と `DATABASE_URL=mysql://...` を .env.example に書いた。**`DB_CONNECTION` を設定しないと既定の接続名は `postgres` になる**ので、Laravel Cloud でも `DB_CONNECTION=mysql` を環境変数に入れること
+- Laravel Rust は時刻を既定でマイクロ秒（TIMESTAMP(6)）で保存する。PHP 版の列は秒精度の TIMESTAMP なので、接続に `.time_precision(0)` を付けてそろえた（`DB_TIME_PRECISION` を設定すればそちらが優先される）
+- セッションのタイムゾーンは、ドライバーの sqlx が接続のたびに `SET time_zone='+00:00', NAMES 'utf8mb4'` を送るので、何もしなくても UTC になる
+- テスト用 DB は rust/.env.testing で `ticket_rust_test` を指す（`cargo test` は .env の代わりに .env.testing を読む）。`refresh_database` は、それを元にテストごとのコピー `ticket_rust_test_1`、`_2`… を作るので、DB ユーザーには CREATE DATABASE の権限が要る
+- Rust 版のキューのテーブルは PHP 版と形が違う（時刻が datetime 型、job_batch_jobs テーブルが追加される）。プランどおり各フレームワーク標準のまま
+- ビルド時間（Apple M1・8 コア・16GB、`cargo clean` のあと）：デバッグビルド 61 秒、デバッグのバイナリ 95MB。中間生成物は .cargo/config.toml の設定で ~/.cargo/build/laravel-rust に置かれる（1.4GB）
+- `laravel serve`（`./target/debug/rust serve`）で /up と /api/version が 200、存在しない /api/* は `{"message":"Not Found"}` の 404。PHP 版で手で合わせた 404 の形が、Rust 版では最初から同じだった
