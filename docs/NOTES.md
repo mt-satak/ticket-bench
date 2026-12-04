@@ -30,3 +30,7 @@
 - 照合順序 utf8mb4_0900_ai_ci は大文字小文字を区別しないので、`SATAK@example.com` と `satak@example.com` は同じ email として 422 になる。DB の制約で判定しているので Rust 版も同じになる
 - Laravel の JSON は `/` を `\/` にエスケープする（`"qr_url":"\/api\/tickets\/..."`）。JSON としては同じ値。Rust（serde_json）はエスケープしないので、バイト数がわずかに違う
 - ローカルの簡易確認：`PHP_CLI_SERVER_WORKERS=16 php artisan serve` に、人気イベント（定員 100）へ 150 件を 16 並列で送ると、201 が 100 件、409 が 50 件で、定員超過 0 件だった
+- 確認メールのジョブは、ReserveTicket のトランザクションの中で `SendTicketMail::dispatch($ticket)->afterCommit()` で積む。コントローラーで積むと、トランザクションが終わったあとなので afterCommit が意味を持たない。どちらでも、積まれるのはコミット確定後で同じ。Rust 版はプランどおりトランザクションのあとに dispatch する
+- ジョブの payload は 712 バイト（PHP のシリアライズ形式。Ticket は SerializesModels で id だけ保存され、実行時に SELECT で引き直す）
+- メール（TicketIssued）の中身はチケットの値だけ（宛先・件名 "Your ticket"・name・code・QR の相対 URL）。イベントを引くと SELECT が 1 本増えるので入れていない。Rust 版も同じ中身・同じクエリ数（tickets を 1 回引く）にそろえる
+- ジョブ 1 件の処理は、ローカルで 60ms 前後（初回、log メーラーへの書き出し込み）

@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Exceptions\SoldOutException;
+use App\Jobs\SendTicketMail;
 use App\Models\Event;
 use App\Models\Ticket;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -13,6 +14,7 @@ use Illuminate\Support\Str;
  * 定員つきの申し込み（docs/PLAN.md「定員制御の方式」）。
  *
  * イベント行への条件付き UPDATE で席を確保し、同じトランザクションで tickets に INSERT する。
+ * 確認メールのジョブは、コミットが確定してから積む。
  * SELECT ... FOR UPDATE やアプリ側のロックは使わない。
  */
 final class ReserveTicket
@@ -36,10 +38,15 @@ final class ReserveTicket
                 throw new SoldOutException;
             }
 
-            return $event->tickets()->create([
+            $ticket = $event->tickets()->create([
                 ...$data,
                 'code' => (string) Str::uuid(),
             ]);
+
+            // コミットが確定してから確認メールのジョブを積む
+            SendTicketMail::dispatch($ticket)->afterCommit();
+
+            return $ticket;
         });
     }
 }
