@@ -139,3 +139,6 @@
 - 描き方は PHP 版（endroid）と同じ計算にした。1 モジュール = floor(280 / モジュール数) px、300×300 の白い画像の中央に置く。シードのコードでも英字入りの UUID でも、QR の位置と大きさは PHP 版と一致した（25×25・11px・余白 12px / 29×29・9px・余白 19px）。ただしデータ部分のモジュールは 625 個中 116 個違った。ライブラリごとにマスクパターンなどの選び方が違うためと考えられる。どちらもデコードして中身を照合するツールがないので、読み取れるかは未確認
 - PNG は Rust 版が 8bit グレースケールで 2,128 バイト（シードのコード）、PHP 版は 16 色パレット（bits=1）で 463 バイト。QR の計測では、レスポンスのサイズが約 4.6 倍違うことも結果に含まれる
 - このコミットでは、QR の生成を async ハンドラーの中でそのまま行う（`spawn_blocking` に逃がさない版）。デバッグビルドのローカルで 1 枚 16ms 前後（参考値。PHP は artisan serve で 30ms、Octane で 11ms）
+- `spawn_blocking` に逃がす版を足し、環境変数 `QR_SPAWN_BLOCKING`（既定値 false）で切り替えるようにした。URL は同じなので PHP 版と API はそろったまま、Laravel Cloud では環境変数を変えて再起動するだけで両方を測れる。設定は src/config/bench.rs の `Bench` セクション（`#[derive(Section)]`、`#[env("QR_SPAWN_BLOCKING", default = false)]`）で、ハンドラーは `Section<Bench>` で受け取る
+- Tokio の `tokio::task::spawn_blocking` ではなく、Laravel Rust の `laravel::task::spawn_blocking` を使った。アプリのコンテキストとトレースのスパンを引き継ぐ以外は同じ
+- 両方のモードで同じ PNG（MD5 一致）が返ることを確認した

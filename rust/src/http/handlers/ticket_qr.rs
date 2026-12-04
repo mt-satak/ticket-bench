@@ -1,17 +1,26 @@
 use std::io::Cursor;
 
 use image::{GrayImage, ImageFormat, Luma, imageops};
+use laravel::config::Section;
 use laravel::prelude::*;
+use laravel::task;
 use qrcode::{EcLevel, QrCode};
 
+use crate::config::bench::Bench;
 use crate::models::Ticket;
 
 const IMAGE_SIZE: u32 = 300;
 // Same layout as the PHP app's endroid/qr-code: a 280px code area plus a 10px margin on each side...
 const CODE_AREA: u32 = 280;
 
-pub async fn show(ticket: Ticket) -> laravel::Result<Response> {
-    let png = qr_png(&ticket.code.to_string())?;
+pub async fn show(ticket: Ticket, bench: Section<Bench>) -> laravel::Result<Response> {
+    let data = ticket.code.to_string();
+
+    let png = if bench.qr_spawn_blocking {
+        task::spawn_blocking(move || qr_png(&data)).await??
+    } else {
+        qr_png(&data)?
+    };
 
     Ok(png.with_header("content-type", "image/png"))
 }
