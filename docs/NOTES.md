@@ -34,3 +34,8 @@
 - ジョブの payload は 712 バイト（PHP のシリアライズ形式。Ticket は SerializesModels で id だけ保存され、実行時に SELECT で引き直す）
 - メール（TicketIssued）の中身はチケットの値だけ（宛先・件名 "Your ticket"・name・code・QR の相対 URL）。イベントを引くと SELECT が 1 本増えるので入れていない。Rust 版も同じ中身・同じクエリ数（tickets を 1 回引く）にそろえる
 - ジョブ 1 件の処理は、ローカルで 60ms 前後（初回、log メーラーへの書き出し込み）
+- QR は endroid/qr-code 6.2.0（PHP ^8.5 が必須。PHP 8.5 を選んだのでそのまま入った）。PngWriter は GD で描く
+- endroid は `size` の外側に `margin` を足すので、`size: 280, margin: 10` で 300×300px にした。1 モジュールは floor(280 / モジュール数) px で、端数は余白に回して中央に寄せる（RoundBlockSizeMode::Margin）。UUID（36 文字）・誤り訂正 M だと 29×29 モジュール（バージョン 3）、1 モジュール 9px、余白 19〜20px。Rust 版も同じ計算で描く
+- endroid の PNG は 16 色のパレットで書き出され、getimagesize では bits=1 だった。Rust の image クレートで 8bit グレースケールにすると、PNG のエンコードの手間とサイズが変わるので、Rust 版で何ビットになるかも記録する
+- ローカル（php artisan serve、1 並列）で QR 1 枚の応答は 30ms 前後
+- 応答には Laravel 標準の `Cache-Control: no-cache, private` が付く
