@@ -78,3 +78,12 @@
 
 - Laravel Rust のスキーマビルダーは、MySQL では `timestamp` / `timestamps()` を DATETIME 型で作る（TIMESTAMP を作る方法はない）。PHP 版は TIMESTAMP 型だったので、PHP 版のマイグレーションを `dateTime('starts_at')` と `datetimes()` に変え、両方とも DATETIME（秒精度）にそろえた（利用者の判断）。デプロイ前なので、既存のマイグレーションを直接書き換えた
 - そろえたあと、events と tickets の列・型・NULL 可否・既定値・照合順序・インデックス・外部キーが、ticket_php と ticket_rust で完全に一致することを information_schema で確認した。PHP 版のテスト・契約テストも通り、API の出力は変わらない
+
+## Rust 版（マイグレーションとモデル）
+
+- マイグレーションは `laravel make:migration` で作る Rust のファイル（database/migrations/*.rs）で、バイナリに含まれる。MySQL では DDL が暗黙にコミットされるので、1 ファイルに 1 テーブルにした
+- `table.id()` と `foreign_id` は BIGINT UNSIGNED になるので、モデルの id と event_id は u64 にした（プランの「UNSIGNED なら u64」どおり）。capacity と reserved_count は符号付き BIGINT なので i64。イベントの id だけ i64 にすると、チケットの event_id（u64）と合わず、コンパイルエラー（`a u64 field can't hold a i64 key`）になる
+- created_at / updated_at は NULL を許す列だが、雛形の User モデルとドキュメントの例に合わせて `Timestamp`（Option なし）にした。モデル経由で作ると必ず値が入る
+- チケットの code は `laravel::str::Uuid` 型にした。`laravel::str::uuid()` が v4 の UUID を返すので、プランにある uuid クレートは追加しなかった
+- モデルの関連（`#[has_many]` / `#[belongs_to]`）は遅延読み込みされず、読み込むまで `NotLoaded` のまま。PHP の `$ticket->event` のように、触っただけでクエリが走ることはない
+- モデルは 1 回でコンパイルが通った。一時的なテストで、ファクトリーでの作成・既定値の読み戻し・UUID の読み書き・秒精度の時刻を確認した（テストは消した）
