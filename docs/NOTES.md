@@ -105,3 +105,18 @@
 - 仕様にない端のケース（page=4、abc、0、-1、1.5、page なし）も含め、PHP 版と Rust 版に同じ 15 パターンのリクエストを送り、JSON とステータスコードが全部一致した
 - /api/health を追加した。雛形の /api/version はそのまま残した（契約テストの対象外）
 - Rust 版で初めてのコンパイルエラーは E0382（borrow of partially moved value）。From の中で String の列を移したあとに `event.remaining()` を呼んだため。先に残席数を計算して直した
+
+## Rust 版（申し込み API）
+
+- プランの「要確認 5 点」の結果
+  1. `db::query!(...).update()` は更新件数（u64）を返す
+  2. unique 違反は `db::is_unique_violation(&error)` で判定できる（MySQL の 1062 も対象）
+  3. `email` ルールがある
+  4. MySQL でも `insert_returning_id()` で LAST_INSERT_ID が取れる（`Option<i64>`）。ただしチケットの INSERT は、PHP 版の Eloquent `create()` に合わせてモデルの `create!(Ticket { .. })` にした。id 入りのモデルが返るので、code で引き直す必要はない
+  5. 主キーは u64（マイグレーションのコミットで確認済み）
+- 定員制御は src/actions/reserve_ticket.rs の `reserve_ticket()`。`db::transaction` の中で、`db::query!` の条件付き UPDATE → 0 件なら `SoldOut`（409）→ `create!` の順。`create!` は `tx` を渡さなくても同じトランザクションに参加する
+- 409 は `#[derive(thiserror::Error, Status)]` と `#[status(409)]` を付けた `SoldOut`。4xx は「想定内の結果」としてログに書かれない（PHP 版で `ShouldntReport` を付けたのと同じ結果）
+- `db::transaction` が受け取るクロージャは `AsyncFnOnce`（1 回だけ呼ばれる）なので、取り込んだ値を中で移動してもよい。デッドロック時に再実行する `transaction_with_attempts` は `Clone` も要求する
+- 入力エラーの 422 は、メッセージの文言まで PHP 版と同じだった（required、email、max_length）
+- Rust 版の JSON は `/` をエスケープしない（PHP 版は `\/`）
+- 人気イベントに 150 件を 16 並列で送り、201 が 100 件・409 が 50 件・定員超過 0 件

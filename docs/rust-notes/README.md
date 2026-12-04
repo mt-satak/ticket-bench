@@ -7,4 +7,5 @@ rust/ のコミットごとに、使った Rust の考え方を PHP / Laravel �
 | 01 | [Cargo・クレート・feature](01-cargo-crates-features.md) | 3ede627 |
 | 02 | [struct と型、属性マクロと derive](02-structs-and-attribute-macros.md) | da216db |
 | 03 | [mod と use、Result と ? 演算子](03-modules-and-results.md) | a60ebfa |
-| 04 | [トレイト（Serialize・From）と型付きクエリ](04-traits-and-typed-queries.md) | （コミット後に記入） |
+| 04 | [トレイト（Serialize・From）と型付きクエリ](04-traits-and-typed-queries.md) | 8fa6555 |
+| 05 | [クロージャと所有権・借用](05-closures-ownership-borrowing.md) | （コミット後に記入） |
