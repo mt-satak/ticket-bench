@@ -54,3 +54,8 @@
 - アプリ側はリクエストをまたぐ状態（static プロパティやシングルトンにリクエストの値）を持っていないので、コードの変更は不要だった
 - `php artisan octane:start --server=frankenphp --workers=4` で、読み取り・申し込み（201 / 422 / 409）・QR・/api/bench/* が FPM 相当（artisan serve）と同じ結果になった。人気イベントに 150 件を 16 並列で送り、201 が 100 件・409 が 50 件・定員超過 0 件
 - ローカルの目安：QR 1 枚の応答は Octane で 11ms 前後、artisan serve で 30ms 前後。Laravel の起動処理がリクエストごとに走らない分の差
+
+## 契約テスト
+
+- scripts/contract_test.sh は、プランの 8 ケースに /api/health と最初の /api/bench/reset を足した 10 ケース。ステータスコードと JSON のキーの集合（`keys == [...]`）を見る。id・code・日時の値は比べない。BASE_URL はプランに「引数」と「環境変数」の両方の記述があるので、引数を優先し、なければ環境変数を使う。macOS 標準の bash 3.2 でも動く書き方にした（shellcheck の指摘なし）
+- PHP 版に対して、artisan serve（FPM 相当）と Octane の両方で 10 件すべて PASS。トークンを間違えると reset が 403 で FAIL になり、終了コード 1 を返す
