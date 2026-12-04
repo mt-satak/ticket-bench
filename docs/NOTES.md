@@ -87,3 +87,11 @@
 - チケットの code は `laravel::str::Uuid` 型にした。`laravel::str::uuid()` が v4 の UUID を返すので、プランにある uuid クレートは追加しなかった
 - モデルの関連（`#[has_many]` / `#[belongs_to]`）は遅延読み込みされず、読み込むまで `NotLoaded` のまま。PHP の `$ticket->event` のように、触っただけでクエリが走ることはない
 - モデルは 1 回でコンパイルが通った。一時的なテストで、ファクトリーでの作成・既定値の読み戻し・UUID の読み書き・秒精度の時刻を確認した（テストは消した）
+
+## Rust 版（シーダー）
+
+- シードの処理は rust/src/actions/seed_bench_data.rs の `seed_bench_data()` にまとめた。同梱スキルの「アクションは空の struct で包まず、ただの async 関数にする」に従った（PHP 版は `__invoke` を持つクラス）。database/seeders/mod.rs から呼び、あとで /api/bench/reset からも呼ぶ
+- `Event::insert(rows)` / `Ticket::insert(rows)` に `row!(...)` の Vec を渡して、それぞれ 1 回の INSERT にした。id を明示でき、created_at / updated_at は insert が自動で入れる。2 つの INSERT は `db::transaction` にまとめた
+- starts_at は Jiff（`laravel::time`）の `civil::date(2027, 1, 1).plus(id.days())` を UTC の Timestamp に変換して作る
+- `laravel migrate:fresh --seed` で投入し、PHP 版とイベント 52 行・チケット 501 行の全列（created_at / updated_at を除く）が一致することを確認した。自動採番の続き（events 53、tickets 502）も同じ
+- rustfmt（雛形の設定は max_width 120）は、引数の多い関数呼び出しを 1 引数 1 行に折り返す。位置引数が 6 個の関数をやめて、struct のフィールド名を書く形にした
