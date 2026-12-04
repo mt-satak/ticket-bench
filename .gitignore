@@ -1,3 +1,6 @@
 .DS_Store
 .idea/
 .vscode/
+
+# Local k6 runs are only for checking the scripts (numbers are recorded on Laravel Cloud only)
+/results/local/
