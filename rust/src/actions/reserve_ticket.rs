@@ -3,6 +3,7 @@ use laravel::errors::Status;
 use laravel::model::create;
 use laravel::str;
 
+use crate::jobs::SendTicketMail;
 use crate::models::{Event, Ticket};
 
 #[derive(Debug, thiserror::Error, Status)]
@@ -11,6 +12,7 @@ use crate::models::{Event, Ticket};
 pub struct SoldOut;
 
 /// Takes a seat with a conditional UPDATE and inserts the ticket in the same transaction (docs/PLAN.md).
+/// The confirmation mail job is pushed only after the transaction commits.
 pub async fn reserve_ticket(event: &Event, name: &str, email: &str) -> laravel::Result<Ticket> {
     let event_id = event.id;
 
@@ -27,13 +29,17 @@ pub async fn reserve_ticket(event: &Event, name: &str, email: &str) -> laravel::
             return Err(SoldOut.into());
         }
 
-        create!(Ticket {
+        let ticket = create!(Ticket {
             event_id,
             name,
             email,
             code: str::uuid(),
         })
-        .await
+        .await?;
+
+        SendTicketMail { ticket: ticket.clone() }.dispatch().await?;
+
+        Ok(ticket)
     })
     .await
 }

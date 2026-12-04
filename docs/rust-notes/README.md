@@ -9,4 +9,5 @@ rust/ のコミットごとに、使った Rust の考え方を PHP / Laravel �
 | 03 | [mod と use、Result と ? 演算子](03-modules-and-results.md) | a60ebfa |
 | 04 | [トレイト（Serialize・From）と型付きクエリ](04-traits-and-typed-queries.md) | 8fa6555 |
 | 05 | [クロージャと所有権・借用](05-closures-ownership-borrowing.md) | 2e66e44 |
-| 06 | [エクストラクタと関数マクロ](06-extractors-and-function-macros.md) | （コミット後に記入） |
+| 06 | [エクストラクタと関数マクロ](06-extractors-and-function-macros.md) | 6dac7fe |
+| 07 | [self の受け取り方と clone](07-self-and-clone.md) | （コミット後に記入） |

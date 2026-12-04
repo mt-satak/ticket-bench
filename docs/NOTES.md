@@ -121,3 +121,12 @@
 - Rust 版の JSON は `/` をエスケープしない（PHP 版は `\/`）
 - 人気イベントに 150 件を 16 並列で送り、201 が 100 件・409 が 50 件・定員超過 0 件
 - 同じ email の重複は、ハンドラーで `match` に `if db::is_unique_violation(&error)` のガードを付けて見分け、`invalid!(email => "The email has already been taken.")` で 422 にした。PHP 版の「UniqueConstraintViolationException を捕まえて ValidationException を投げる」と同じ形の JSON になり、ログにも書かれない。重複時はトランザクションごとロールバックされる
+
+## Rust 版（キュー）
+
+- ジョブは src/jobs/send_ticket_mail.rs の `SendTicketMail { ticket: Ticket }`。モデルをフィールドに持たせると、積むときは主キーだけ保存し、ワーカーが実行前に引き直す（PHP 版の SerializesModels と同じ動きで、SELECT も 1 回）。`#[job]` を付けた impl は自動で登録される（ただし `mod` を宣言したモジュールの中だけ）
+- ジョブは reserve_ticket のトランザクションの中で `dispatch()` する。Laravel Rust は、トランザクション中に積んだジョブをコミットまで待たせ、ロールバックなら捨てる。PHP 版の `afterCommit()` と同じ意味で、何も指定しなくてよい
+- メールは `#[derive(Mailable)]` と `#[mail(subject = "Your ticket", text = "mail.ticket-issued")]` のテキストだけのメール。本文は resources/views/mail/ticket-issued.html（MiniJinja）で、PHP 版の Blade と同じ中身。ジョブの中では `mail::to(..).send(..)` で同期的に送る（`mail::queue` は積む時点で本文を作るので、PHP 版と処理の流れが変わる）
+- payload は JSON で 158 バイト（`{"ticket":502}` と主キーだけ）。PHP 版は PHP のシリアライズ形式で 712 バイト
+- log メーラーの出力先が違う。Rust 版は tracing の構造化ログ 1 行で標準エラー出力（雛形の `LOG_CHANNEL=stderr`）、PHP 版は storage/logs/laravel.log（メールのヘッダーと本文を複数行）。キューの計測でログの書き込みの重さが変わるので、Laravel Cloud でのログの出力先を両方そろえて記録する
+- 成功時だけ積まれ、重複・満席・入力エラーでは積まれないことを確認。`queue:work --stop-when-empty` で 1 件処理して、メールがログに出た（デバッグビルドで 5.2ms）
