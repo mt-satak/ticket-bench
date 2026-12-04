@@ -168,3 +168,12 @@
 - 02_rush は、201 / 409 / それ以外を Counter で数え、`tickets_created` が 100 件ちょうどでなければしきい値で失敗する。終了後に人気イベントの残席をログに出す
 - どのシナリオも、`BENCH_TOKEN` を渡すと `setup()` で /api/bench/reset を呼ぶ
 - ローカルで PHP 版（Octane、ワーカー 4）と Rust 版（デバッグビルド）に、時間とレートを小さくして 3 シナリオを流し、results/local/ にサマリー JSON が出ることを確認した。殺到はどちらも 201 が 100 件・409 が 400 件・それ以外 0 件、残席 0、check_capacity 0 行（**プランのステップ 5 の完了条件**）
+
+## キューの計測（scripts/queue_bench.sh）
+
+- reset → enqueue → 1 秒ごとに /api/bench/queue を見て、pending が 0 になるまでの秒数を出す。ワーカーは enqueue の途中から処理を始めるので、「enqueue の時間」「enqueue 後から 0 まで」「enqueue 開始から 0 まで（total）」の 3 つを出し、記録用の表には total を載せる。`OUT=results/queue-<構成>.json` で結果を JSON にも保存する
+- /api/bench/queue は jobs テーブルの件数だけを返すので、失敗したジョブ（failed_jobs に移る）も「処理済み」に数えてしまう。計測のあと、ワーカーのログか DB で失敗が 0 件であることを確かめる
+- pending が 30 秒減らなければ「ワーカーが動いていないかも」と警告し、TIMEOUT（既定 1800 秒）で打ち切る
+- **macOS の bash 3.2 の落とし穴**：`set -u` のもとで `"...（pending=$pending）"` と書くと、全角の「）」のバイトまで変数名の一部として読まれ、`pending�: unbound variable` で落ちた。変数の直後に全角文字が来るときは `${pending}` と囲む
+- ワーカーの並行数のそろえ方に注意。PHP の `queue:work` は 1 プロセスで 1 件ずつ処理するので、並行数 N にするにはプロセスを N 個起動する。Rust は 1 プロセスで `queue:work --concurrency=N`。Laravel Cloud で「同じ並行数」にするときは、この違いを踏まえて設定し、設定内容を記録する
+- ローカルで、Rust 版（デバッグビルド、`--concurrency=4`）と PHP 版（`queue:work` 1 プロセス）に流して動くことを確認した（数値は記録しない）
