@@ -73,3 +73,8 @@
 - Rust 版のキューのテーブルは PHP 版と形が違う（時刻が datetime 型、job_batch_jobs テーブルが追加される）。プランどおり各フレームワーク標準のまま
 - ビルド時間（Apple M1・8 コア・16GB、`cargo clean` のあと）：デバッグビルド 61 秒、デバッグのバイナリ 95MB。中間生成物は .cargo/config.toml の設定で ~/.cargo/build/laravel-rust に置かれる（1.4GB）
 - `laravel serve`（`./target/debug/rust serve`）で /up と /api/version が 200、存在しない /api/* は `{"message":"Not Found"}` の 404。PHP 版で手で合わせた 404 の形が、Rust 版では最初から同じだった
+
+## テーブル定義のそろえ方
+
+- Laravel Rust のスキーマビルダーは、MySQL では `timestamp` / `timestamps()` を DATETIME 型で作る（TIMESTAMP を作る方法はない）。PHP 版は TIMESTAMP 型だったので、PHP 版のマイグレーションを `dateTime('starts_at')` と `datetimes()` に変え、両方とも DATETIME（秒精度）にそろえた（利用者の判断）。デプロイ前なので、既存のマイグレーションを直接書き換えた
+- そろえたあと、events と tickets の列・型・NULL 可否・既定値・照合順序・インデックス・外部キーが、ticket_php と ticket_rust で完全に一致することを information_schema で確認した。PHP 版のテスト・契約テストも通り、API の出力は変わらない
