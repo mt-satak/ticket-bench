@@ -95,3 +95,13 @@
 - starts_at は Jiff（`laravel::time`）の `civil::date(2027, 1, 1).plus(id.days())` を UTC の Timestamp に変換して作る
 - `laravel migrate:fresh --seed` で投入し、PHP 版とイベント 52 行・チケット 501 行の全列（created_at / updated_at を除く）が一致することを確認した。自動採番の続き（events 53、tickets 502）も同じ
 - rustfmt（雛形の設定は max_width 120）は、引数の多い関数呼び出しを 1 引数 1 行に折り返す。位置引数が 6 個の関数をやめて、struct のフィールド名を書く形にした
+
+## Rust 版（読み取り API）
+
+- 一覧は `Event::query().order_by(Event::starts_at).order_by(Event::id).paginate(20)`。Laravel Rust の Paginator をそのまま JSON にすると、Laravel PHP 標準と同じ平らな形（links、from、to など）になるので、PHP 版と同じく `data` と `meta` の形に手でそろえた。中身は `Paginator::map(EventResource::from)` で変換する
+- レスポンス用の struct に `Serialize` を derive し、`impl From<Event> for EventResource` でモデルから変換する（ドキュメント「Serializing models」の書き方。PHP の API リソースに当たる）
+- Timestamp はそのまま JSON にすると `2027-01-01T00:00:00Z`（秒精度なので小数なし）。PHP 版で `toIso8601ZuluString()` を使って合わせた形と同じ
+- 存在しない id、数字でない id、存在しない /api/* の 404 は、最初から `{"message":"Not Found"}` だった。PHP 版では bootstrap/app.php で手で合わせた形
+- 仕様にない端のケース（page=4、abc、0、-1、1.5、page なし）も含め、PHP 版と Rust 版に同じ 15 パターンのリクエストを送り、JSON とステータスコードが全部一致した
+- /api/health を追加した。雛形の /api/version はそのまま残した（契約テストの対象外）
+- Rust 版で初めてのコンパイルエラーは E0382（borrow of partially moved value）。From の中で String の列を移したあとに `event.remaining()` を呼んだため。先に残席数を計算して直した
