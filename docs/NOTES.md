@@ -120,3 +120,4 @@
 - 入力エラーの 422 は、メッセージの文言まで PHP 版と同じだった（required、email、max_length）
 - Rust 版の JSON は `/` をエスケープしない（PHP 版は `\/`）
 - 人気イベントに 150 件を 16 並列で送り、201 が 100 件・409 が 50 件・定員超過 0 件
+- 同じ email の重複は、ハンドラーで `match` に `if db::is_unique_violation(&error)` のガードを付けて見分け、`invalid!(email => "The email has already been taken.")` で 422 にした。PHP 版の「UniqueConstraintViolationException を捕まえて ValidationException を投げる」と同じ形の JSON になり、ログにも書かれない。重複時はトランザクションごとロールバックされる

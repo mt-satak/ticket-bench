@@ -1,6 +1,8 @@
+use laravel::db;
 use laravel::http::Created;
 use laravel::prelude::*;
 use laravel::str::Uuid;
+use laravel::validation::invalid;
 use serde::Serialize;
 
 use crate::actions;
@@ -40,7 +42,12 @@ pub struct TicketCreated {
 }
 
 pub async fn store(event: Event, Valid(form): Valid<StoreTicket>) -> laravel::Result<Created<TicketCreated>> {
-    let ticket = actions::reserve_ticket(&event, &form.name, &form.email).await?;
+    let ticket = match actions::reserve_ticket(&event, &form.name, &form.email).await {
+        Err(error) if db::is_unique_violation(&error) => {
+            invalid!(email => "The email has already been taken.");
+        }
+        result => result?,
+    };
 
     Ok(Created(TicketCreated { data: ticket.into() }))
 }
