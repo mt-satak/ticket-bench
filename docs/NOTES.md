@@ -35,7 +35,7 @@
 - メール（TicketIssued）の中身はチケットの値だけ（宛先・件名 "Your ticket"・name・code・QR の相対 URL）。イベントを引くと SELECT が 1 本増えるので入れていない。Rust 版も同じ中身・同じクエリ数（tickets を 1 回引く）にそろえる
 - ジョブ 1 件の処理は、ローカルで 60ms 前後（初回、log メーラーへの書き出し込み）
 - QR は endroid/qr-code 6.2.0（PHP ^8.5 が必須。PHP 8.5 を選んだのでそのまま入った）。PngWriter は GD で描く
-- endroid は `size` の外側に `margin` を足すので、`size: 280, margin: 10` で 300×300px にした。1 モジュールは floor(280 / モジュール数) px で、端数は余白に回して中央に寄せる（RoundBlockSizeMode::Margin）。UUID（36 文字）・誤り訂正 M だと 29×29 モジュール（バージョン 3）、1 モジュール 9px、余白 19〜20px。Rust 版も同じ計算で描く
+- endroid は `size` の外側に `margin` を足すので、`size: 280, margin: 10` で 300×300px にした。1 モジュールは floor(280 / モジュール数) px で、端数は余白に回して中央に寄せる（RoundBlockSizeMode::Margin）。QR の大きさはコードの中身で変わる。シードのコード（数字とハイフンだけ）は英数字モードになり 25×25 モジュール（バージョン 2）・1 モジュール 11px・余白 12〜13px、英字 a〜f を含むランダムな UUID はバイトモードで 29×29 モジュール（バージョン 3）・9px・余白 19〜20px。Rust 版も同じ計算で描く（※最初は「29×29」とだけ書いていたが、Rust 版との比較で誤りに気づいて直した）
 - endroid の PNG は 16 色のパレットで書き出され、getimagesize では bits=1 だった。Rust の image クレートで 8bit グレースケールにすると、PNG のエンコードの手間とサイズが変わるので、Rust 版で何ビットになるかも記録する
 - ローカル（php artisan serve、1 並列）で QR 1 枚の応答は 30ms 前後
 - 応答には Laravel 標準の `Cache-Control: no-cache, private` が付く
@@ -59,3 +59,104 @@
 
 - scripts/contract_test.sh は、プランの 8 ケースに /api/health と最初の /api/bench/reset を足した 10 ケース。ステータスコードと JSON のキーの集合（`keys == [...]`）を見る。id・code・日時の値は比べない。BASE_URL はプランに「引数」と「環境変数」の両方の記述があるので、引数を優先し、なければ環境変数を使う。macOS 標準の bash 3.2 でも動く書き方にした（shellcheck の指摘なし）
 - PHP 版に対して、artisan serve（FPM 相当）と Octane の両方で 10 件すべて PASS。トークンを間違えると reset が 403 で FAIL になり、終了コード 1 を返す
+
+## Rust 版（環境構築）
+
+- `laravel new rust --rust` で作成（npm install と初回ビルド込みで 170 秒）。**laravel-rust は 0.2.0 だった**（プランは 0.1 系を想定）。12 月 1 日の公開後に 0.2 が出ていた。0.2.0 の破壊的変更は `migrations!` マクロの書き方だけで、雛形は新しい書き方になっている。Cargo.lock で 0.2.0 に固定する
+- 雛形には rust/AGENTS.md（CLAUDE.md は `@AGENTS.md` だけ）と .agents/skills/ の 8 つのスキルが同梱されている。PHP 版の Boost の案内と違い、中身は実際のガイドライン（「Laravel PHP から API を推測するな、同梱ドキュメントを読め」「コメントは最小限」など）なので残して従う。フレームワークのドキュメントは crate に同梱されていて、`.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh` で場所が分かる（~/.cargo/registry/.../laravel-rust-0.2.0/docs、合計 1.5MB）
+- rust-toolchain.toml で 1.100.1 に固定した。中身は stable と同じ版でも、rustup は別のツールチェーンとして初回に自動インストールする
+- Cargo.toml の feature は `["database-postgres", "redis", "sqs"]` を `["database-mysql"]` だけにした（プランの指定どおり。redis と sqs は使わない）。依存クレートは 448 → 405
+- DB の接続は src/config/database.rs で定義する。雛形の `postgres` 接続を `mysql` に替え、`DB_CONNECTION=mysql` と `DATABASE_URL=mysql://...` を .env.example に書いた。**`DB_CONNECTION` を設定しないと既定の接続名は `postgres` になる**ので、Laravel Cloud でも `DB_CONNECTION=mysql` を環境変数に入れること
+- Laravel Rust は時刻を既定でマイクロ秒（TIMESTAMP(6)）で保存する。PHP 版の列は秒精度の TIMESTAMP なので、接続に `.time_precision(0)` を付けてそろえた（`DB_TIME_PRECISION` を設定すればそちらが優先される）
+- セッションのタイムゾーンは、ドライバーの sqlx が接続のたびに `SET time_zone='+00:00', NAMES 'utf8mb4'` を送るので、何もしなくても UTC になる
+- テスト用 DB は rust/.env.testing で `ticket_rust_test` を指す（`cargo test` は .env の代わりに .env.testing を読む）。`refresh_database` は、それを元にテストごとのコピー `ticket_rust_test_1`、`_2`… を作るので、DB ユーザーには CREATE DATABASE の権限が要る
+- Rust 版のキューのテーブルは PHP 版と形が違う（時刻が datetime 型、job_batch_jobs テーブルが追加される）。プランどおり各フレームワーク標準のまま
+- ビルド時間（Apple M1・8 コア・16GB、`cargo clean` のあと）：デバッグビルド 61 秒、デバッグのバイナリ 95MB。中間生成物は .cargo/config.toml の設定で ~/.cargo/build/laravel-rust に置かれる（1.4GB）
+- `laravel serve`（`./target/debug/rust serve`）で /up と /api/version が 200、存在しない /api/* は `{"message":"Not Found"}` の 404。PHP 版で手で合わせた 404 の形が、Rust 版では最初から同じだった
+
+## テーブル定義のそろえ方
+
+- Laravel Rust のスキーマビルダーは、MySQL では `timestamp` / `timestamps()` を DATETIME 型で作る（TIMESTAMP を作る方法はない）。PHP 版は TIMESTAMP 型だったので、PHP 版のマイグレーションを `dateTime('starts_at')` と `datetimes()` に変え、両方とも DATETIME（秒精度）にそろえた（利用者の判断）。デプロイ前なので、既存のマイグレーションを直接書き換えた
+- そろえたあと、events と tickets の列・型・NULL 可否・既定値・照合順序・インデックス・外部キーが、ticket_php と ticket_rust で完全に一致することを information_schema で確認した。PHP 版のテスト・契約テストも通り、API の出力は変わらない
+
+## Rust 版（マイグレーションとモデル）
+
+- マイグレーションは `laravel make:migration` で作る Rust のファイル（database/migrations/*.rs）で、バイナリに含まれる。MySQL では DDL が暗黙にコミットされるので、1 ファイルに 1 テーブルにした
+- `table.id()` と `foreign_id` は BIGINT UNSIGNED になるので、モデルの id と event_id は u64 にした（プランの「UNSIGNED なら u64」どおり）。capacity と reserved_count は符号付き BIGINT なので i64。イベントの id だけ i64 にすると、チケットの event_id（u64）と合わず、コンパイルエラー（`a u64 field can't hold a i64 key`）になる
+- created_at / updated_at は NULL を許す列だが、雛形の User モデルとドキュメントの例に合わせて `Timestamp`（Option なし）にした。モデル経由で作ると必ず値が入る
+- チケットの code は `laravel::str::Uuid` 型にした。`laravel::str::uuid()` が v4 の UUID を返すので、プランにある uuid クレートは追加しなかった
+- モデルの関連（`#[has_many]` / `#[belongs_to]`）は遅延読み込みされず、読み込むまで `NotLoaded` のまま。PHP の `$ticket->event` のように、触っただけでクエリが走ることはない
+- モデルは 1 回でコンパイルが通った。一時的なテストで、ファクトリーでの作成・既定値の読み戻し・UUID の読み書き・秒精度の時刻を確認した（テストは消した）
+
+## Rust 版（シーダー）
+
+- シードの処理は rust/src/actions/seed_bench_data.rs の `seed_bench_data()` にまとめた。同梱スキルの「アクションは空の struct で包まず、ただの async 関数にする」に従った（PHP 版は `__invoke` を持つクラス）。database/seeders/mod.rs から呼び、あとで /api/bench/reset からも呼ぶ
+- `Event::insert(rows)` / `Ticket::insert(rows)` に `row!(...)` の Vec を渡して、それぞれ 1 回の INSERT にした。id を明示でき、created_at / updated_at は insert が自動で入れる。2 つの INSERT は `db::transaction` にまとめた
+- starts_at は Jiff（`laravel::time`）の `civil::date(2027, 1, 1).plus(id.days())` を UTC の Timestamp に変換して作る
+- `laravel migrate:fresh --seed` で投入し、PHP 版とイベント 52 行・チケット 501 行の全列（created_at / updated_at を除く）が一致することを確認した。自動採番の続き（events 53、tickets 502）も同じ
+- rustfmt（雛形の設定は max_width 120）は、引数の多い関数呼び出しを 1 引数 1 行に折り返す。位置引数が 6 個の関数をやめて、struct のフィールド名を書く形にした
+
+## Rust 版（読み取り API）
+
+- 一覧は `Event::query().order_by(Event::starts_at).order_by(Event::id).paginate(20)`。Laravel Rust の Paginator をそのまま JSON にすると、Laravel PHP 標準と同じ平らな形（links、from、to など）になるので、PHP 版と同じく `data` と `meta` の形に手でそろえた。中身は `Paginator::map(EventResource::from)` で変換する
+- レスポンス用の struct に `Serialize` を derive し、`impl From<Event> for EventResource` でモデルから変換する（ドキュメント「Serializing models」の書き方。PHP の API リソースに当たる）
+- Timestamp はそのまま JSON にすると `2027-01-01T00:00:00Z`（秒精度なので小数なし）。PHP 版で `toIso8601ZuluString()` を使って合わせた形と同じ
+- 存在しない id、数字でない id、存在しない /api/* の 404 は、最初から `{"message":"Not Found"}` だった。PHP 版では bootstrap/app.php で手で合わせた形
+- 仕様にない端のケース（page=4、abc、0、-1、1.5、page なし）も含め、PHP 版と Rust 版に同じ 15 パターンのリクエストを送り、JSON とステータスコードが全部一致した
+- /api/health を追加した。雛形の /api/version はそのまま残した（契約テストの対象外）
+- Rust 版で初めてのコンパイルエラーは E0382（borrow of partially moved value）。From の中で String の列を移したあとに `event.remaining()` を呼んだため。先に残席数を計算して直した
+
+## Rust 版（申し込み API）
+
+- プランの「要確認 5 点」の結果
+  1. `db::query!(...).update()` は更新件数（u64）を返す
+  2. unique 違反は `db::is_unique_violation(&error)` で判定できる（MySQL の 1062 も対象）
+  3. `email` ルールがある
+  4. MySQL でも `insert_returning_id()` で LAST_INSERT_ID が取れる（`Option<i64>`）。ただしチケットの INSERT は、PHP 版の Eloquent `create()` に合わせてモデルの `create!(Ticket { .. })` にした。id 入りのモデルが返るので、code で引き直す必要はない
+  5. 主キーは u64（マイグレーションのコミットで確認済み）
+- 定員制御は src/actions/reserve_ticket.rs の `reserve_ticket()`。`db::transaction` の中で、`db::query!` の条件付き UPDATE → 0 件なら `SoldOut`（409）→ `create!` の順。`create!` は `tx` を渡さなくても同じトランザクションに参加する
+- 409 は `#[derive(thiserror::Error, Status)]` と `#[status(409)]` を付けた `SoldOut`。4xx は「想定内の結果」としてログに書かれない（PHP 版で `ShouldntReport` を付けたのと同じ結果）
+- `db::transaction` が受け取るクロージャは `AsyncFnOnce`（1 回だけ呼ばれる）なので、取り込んだ値を中で移動してもよい。デッドロック時に再実行する `transaction_with_attempts` は `Clone` も要求する
+- 入力エラーの 422 は、メッセージの文言まで PHP 版と同じだった（required、email、max_length）
+- Rust 版の JSON は `/` をエスケープしない（PHP 版は `\/`）
+- 人気イベントに 150 件を 16 並列で送り、201 が 100 件・409 が 50 件・定員超過 0 件
+- 同じ email の重複は、ハンドラーで `match` に `if db::is_unique_violation(&error)` のガードを付けて見分け、`invalid!(email => "The email has already been taken.")` で 422 にした。PHP 版の「UniqueConstraintViolationException を捕まえて ValidationException を投げる」と同じ形の JSON になり、ログにも書かれない。重複時はトランザクションごとロールバックされる
+
+## Rust 版（キュー）
+
+- ジョブは src/jobs/send_ticket_mail.rs の `SendTicketMail { ticket: Ticket }`。モデルをフィールドに持たせると、積むときは主キーだけ保存し、ワーカーが実行前に引き直す（PHP 版の SerializesModels と同じ動きで、SELECT も 1 回）。`#[job]` を付けた impl は自動で登録される（ただし `mod` を宣言したモジュールの中だけ）
+- ジョブは reserve_ticket のトランザクションの中で `dispatch()` する。Laravel Rust は、トランザクション中に積んだジョブをコミットまで待たせ、ロールバックなら捨てる。PHP 版の `afterCommit()` と同じ意味で、何も指定しなくてよい
+- メールは `#[derive(Mailable)]` と `#[mail(subject = "Your ticket", text = "mail.ticket-issued")]` のテキストだけのメール。本文は resources/views/mail/ticket-issued.html（MiniJinja）で、PHP 版の Blade と同じ中身。ジョブの中では `mail::to(..).send(..)` で同期的に送る（`mail::queue` は積む時点で本文を作るので、PHP 版と処理の流れが変わる）
+- payload は JSON で 158 バイト（`{"ticket":502}` と主キーだけ）。PHP 版は PHP のシリアライズ形式で 712 バイト
+- log メーラーの出力先が違う。Rust 版は tracing の構造化ログ 1 行で標準エラー出力（雛形の `LOG_CHANNEL=stderr`）、PHP 版は storage/logs/laravel.log（メールのヘッダーと本文を複数行）。キューの計測でログの書き込みの重さが変わるので、Laravel Cloud でのログの出力先を両方そろえて記録する
+- 成功時だけ積まれ、重複・満席・入力エラーでは積まれないことを確認。`queue:work --stop-when-empty` で 1 件処理して、メールがログに出た（デバッグビルドで 5.2ms）
+
+## Rust 版（QR）
+
+- QR は qrcode 0.15.0 と image 0.25.10。どちらも使う feature だけにした（qrcode は `std` と `image`、image は `png`）。プランの「`cargo add` で最新版」どおり Cargo.lock で固定
+- PNG のバイト列は、`Vec<u8>` に `.with_header("content-type", "image/png")` を付けて返せた。プランで心配していた「生のバイト列の返し方」は問題なく、`File::new(...)` に逃げる必要はなかった
+- チケットはルートモデルバインディング `{ticket:code}`（code は Uuid 型）で引く。UUID として読めない文字列や存在しない code は 404 `{"message":"Not Found"}`
+- 描き方は PHP 版（endroid）と同じ計算にした。1 モジュール = floor(280 / モジュール数) px、300×300 の白い画像の中央に置く。シードのコードでも英字入りの UUID でも、QR の位置と大きさは PHP 版と一致した（25×25・11px・余白 12px / 29×29・9px・余白 19px）。ただしデータ部分のモジュールは 625 個中 116 個違った。ライブラリごとにマスクパターンなどの選び方が違うためと考えられる。どちらもデコードして中身を照合するツールがないので、読み取れるかは未確認
+- PNG は Rust 版が 8bit グレースケールで 2,128 バイト（シードのコード）、PHP 版は 16 色パレット（bits=1）で 463 バイト。QR の計測では、レスポンスのサイズが約 4.6 倍違うことも結果に含まれる
+- このコミットでは、QR の生成を async ハンドラーの中でそのまま行う（`spawn_blocking` に逃がさない版）。デバッグビルドのローカルで 1 枚 16ms 前後（参考値。PHP は artisan serve で 30ms、Octane で 11ms）
+- `spawn_blocking` に逃がす版を足し、環境変数 `QR_SPAWN_BLOCKING`（既定値 false）で切り替えるようにした。URL は同じなので PHP 版と API はそろったまま、Laravel Cloud では環境変数を変えて再起動するだけで両方を測れる。設定は src/config/bench.rs の `Bench` セクション（`#[derive(Section)]`、`#[env("QR_SPAWN_BLOCKING", default = false)]`）で、ハンドラーは `Section<Bench>` で受け取る
+- Tokio の `tokio::task::spawn_blocking` ではなく、Laravel Rust の `laravel::task::spawn_blocking` を使った。アプリのコンテキストとトレースのスパンを引き継ぐ以外は同じ
+- 両方のモードで同じ PNG（MD5 一致）が返ることを確認した
+
+## Rust 版（計測用エンドポイント）
+
+- ガードは `#[middleware]` の `ensure_bench_token`。ミドルウェアもハンドラーと同じく `Section<Bench>` を引数で受け取れる。`BENCH_TOKEN` は Bench セクションの `Option<String>` で、未設定か空なら None → 404、`X-Bench-Token` と一致しなければ 403。比較は `subtle` クレートの `ct_eq`（一定時間の比較。PHP 版の `hash_equals` に当たる。Laravel Rust も内部で同じクレートを使っているが、公開されたヘルパーはなかった）
+- ハンドラーは同梱スキルの「CRUD の動詞に合わない操作はサブリソースにする」に従い、`bench_resets::store`（POST /bench/reset）、`bench_jobs::store`（POST /bench/enqueue）、`bench_jobs::index`（GET /bench/queue）にした。PHP 版は BenchController の reset / enqueue / queue
+- reset は `db::default_connection()?.schema().without_foreign_key_constraints(..)` の中で 6 つのテーブル（tickets、events、jobs、job_batches、job_batch_jobs、failed_jobs）を TRUNCATE し、`seed_bench_data()` を呼ぶ。1 つの接続の上で行うので、接続プールでも外部キーのチェックを外した状態が保たれる
+- enqueue は `queue::bulk(jobs)`。database ドライバーは 500 行ずつ INSERT する（PHP 版は 1,000 件ずつにした）
+- `#[middleware]` は関数名と同じ名前の struct を生成するので、同じ名前のモジュール（ファイル）にすると E0255 になる。モジュールは bench_token.rs にした
+- 403 の本文、入力エラーの 422 の文言、件数、reset でジョブが消えることまで PHP 版と同じだった。**契約テストが Rust 版でも 10 / 10 PASS**（プランのステップ 4 の完了条件の片方）
+- ローカルの参考値：enqueue 10,000 件は Rust 版（デバッグビルド）0.8 秒、PHP 版（artisan serve）2.0 秒。Rust 版のワーカー（`--concurrency=4`、デバッグビルド）で 1,000 件の消化は 5 秒、失敗 0
+
+## Rust 版（テスト）
+
+- テストは rust/tests/reserve_ticket.rs の 3 本で、名前は PHP 版とそろえた（test_rejects_when_sold_out / test_rejects_duplicate_email / test_dispatches_mail_job_on_success）。中身も PHP 版と同じ観点（409 と exact JSON、422 と exact JSON とロールバック、ジョブが 1 件で中身が作られたチケット）
+- 3 本とも 1 回で通った。`queue::fake()` は「トランザクションのコミット後にだけ記録する」とドキュメントにあるが、テストを包むトランザクションの中でも記録された（PHP 版と同じく、テスト用のトランザクションは数えない）
+- reserve_ticket から定員の条件・ジョブの dispatch・重複の 422 への変換をそれぞれ外すと、対応するテストが落ちることを確認した
+- テストは並列に走り、`refresh_database` がテストごとに DB のコピー（ticket_rust_test_1〜3）を使う。`cargo test` 全体（5 本）は、ビルド済みなら 2 秒
+- **プランのステップ 4 の完了条件（`cargo test` が通る、contract_test.sh で PHP と同じ結果）をすべて満たした**

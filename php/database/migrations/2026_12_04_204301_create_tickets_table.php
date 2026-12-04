@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('name');
             $table->string('email');
             $table->uuid('code')->unique();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->unique(['event_id', 'email']);
         });

@@ -15,10 +15,10 @@ return new class extends Migration
             $table->id();
             $table->string('title');
             $table->string('venue');
-            $table->timestamp('starts_at')->index();
+            $table->dateTime('starts_at')->index();
             $table->bigInteger('capacity');
             $table->bigInteger('reserved_count')->default(0);
-            $table->timestamps();
+            $table->datetimes();
         });
     }
 
