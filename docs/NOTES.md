@@ -35,7 +35,7 @@
 - メール（TicketIssued）の中身はチケットの値だけ（宛先・件名 "Your ticket"・name・code・QR の相対 URL）。イベントを引くと SELECT が 1 本増えるので入れていない。Rust 版も同じ中身・同じクエリ数（tickets を 1 回引く）にそろえる
 - ジョブ 1 件の処理は、ローカルで 60ms 前後（初回、log メーラーへの書き出し込み）
 - QR は endroid/qr-code 6.2.0（PHP ^8.5 が必須。PHP 8.5 を選んだのでそのまま入った）。PngWriter は GD で描く
-- endroid は `size` の外側に `margin` を足すので、`size: 280, margin: 10` で 300×300px にした。1 モジュールは floor(280 / モジュール数) px で、端数は余白に回して中央に寄せる（RoundBlockSizeMode::Margin）。UUID（36 文字）・誤り訂正 M だと 29×29 モジュール（バージョン 3）、1 モジュール 9px、余白 19〜20px。Rust 版も同じ計算で描く
+- endroid は `size` の外側に `margin` を足すので、`size: 280, margin: 10` で 300×300px にした。1 モジュールは floor(280 / モジュール数) px で、端数は余白に回して中央に寄せる（RoundBlockSizeMode::Margin）。QR の大きさはコードの中身で変わる。シードのコード（数字とハイフンだけ）は英数字モードになり 25×25 モジュール（バージョン 2）・1 モジュール 11px・余白 12〜13px、英字 a〜f を含むランダムな UUID はバイトモードで 29×29 モジュール（バージョン 3）・9px・余白 19〜20px。Rust 版も同じ計算で描く（※最初は「29×29」とだけ書いていたが、Rust 版との比較で誤りに気づいて直した）
 - endroid の PNG は 16 色のパレットで書き出され、getimagesize では bits=1 だった。Rust の image クレートで 8bit グレースケールにすると、PNG のエンコードの手間とサイズが変わるので、Rust 版で何ビットになるかも記録する
 - ローカル（php artisan serve、1 並列）で QR 1 枚の応答は 30ms 前後
 - 応答には Laravel 標準の `Cache-Control: no-cache, private` が付く
@@ -130,3 +130,12 @@
 - payload は JSON で 158 バイト（`{"ticket":502}` と主キーだけ）。PHP 版は PHP のシリアライズ形式で 712 バイト
 - log メーラーの出力先が違う。Rust 版は tracing の構造化ログ 1 行で標準エラー出力（雛形の `LOG_CHANNEL=stderr`）、PHP 版は storage/logs/laravel.log（メールのヘッダーと本文を複数行）。キューの計測でログの書き込みの重さが変わるので、Laravel Cloud でのログの出力先を両方そろえて記録する
 - 成功時だけ積まれ、重複・満席・入力エラーでは積まれないことを確認。`queue:work --stop-when-empty` で 1 件処理して、メールがログに出た（デバッグビルドで 5.2ms）
+
+## Rust 版（QR）
+
+- QR は qrcode 0.15.0 と image 0.25.10。どちらも使う feature だけにした（qrcode は `std` と `image`、image は `png`）。プランの「`cargo add` で最新版」どおり Cargo.lock で固定
+- PNG のバイト列は、`Vec<u8>` に `.with_header("content-type", "image/png")` を付けて返せた。プランで心配していた「生のバイト列の返し方」は問題なく、`File::new(...)` に逃げる必要はなかった
+- チケットはルートモデルバインディング `{ticket:code}`（code は Uuid 型）で引く。UUID として読めない文字列や存在しない code は 404 `{"message":"Not Found"}`
+- 描き方は PHP 版（endroid）と同じ計算にした。1 モジュール = floor(280 / モジュール数) px、300×300 の白い画像の中央に置く。シードのコードでも英字入りの UUID でも、QR の位置と大きさは PHP 版と一致した（25×25・11px・余白 12px / 29×29・9px・余白 19px）。ただしデータ部分のモジュールは 625 個中 116 個違った。ライブラリごとにマスクパターンなどの選び方が違うためと考えられる。どちらもデコードして中身を照合するツールがないので、読み取れるかは未確認
+- PNG は Rust 版が 8bit グレースケールで 2,128 バイト（シードのコード）、PHP 版は 16 色パレット（bits=1）で 463 バイト。QR の計測では、レスポンスのサイズが約 4.6 倍違うことも結果に含まれる
+- このコミットでは、QR の生成を async ハンドラーの中でそのまま行う（`spawn_blocking` に逃がさない版）。デバッグビルドのローカルで 1 枚 16ms 前後（参考値。PHP は artisan serve で 30ms、Octane で 11ms）
