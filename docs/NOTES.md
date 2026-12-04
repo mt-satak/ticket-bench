@@ -25,3 +25,8 @@
   - `?page=abc` や `?page=0`：1 ページ目として扱う
 - 日時は `toIso8601ZuluString()` で `2027-01-01T00:00:00Z`（マイクロ秒なし）。Laravel 標準のシリアライズは `.000000Z` が付くので使わない
 - 404 は bootstrap/app.php の `render(NotFoundHttpException)` で /api/* だけ `{"message": "Not Found"}` にした。標準では "No query results for model [App\\Models\\Event] 9999." や "The route api/nope could not be found." になる
+- 申し込みはプランのコードどおり ReserveTicket で条件付き UPDATE → INSERT。重複の 422 は UniqueConstraintViolationException を捕まえて ValidationException に変える。重複時はトランザクションがロールバックされ、reserved_count は増えない（curl で確認）
+- SoldOutException は `ShouldntReport` を実装し、ログに書かないようにした。殺到時に 409 が数百回起きても、PHP 側だけログのファイル書き込みが乗らないようにするため。Rust 版も 409 はログに出さない
+- 照合順序 utf8mb4_0900_ai_ci は大文字小文字を区別しないので、`SATAK@example.com` と `satak@example.com` は同じ email として 422 になる。DB の制約で判定しているので Rust 版も同じになる
+- Laravel の JSON は `/` を `\/` にエスケープする（`"qr_url":"\/api\/tickets\/..."`）。JSON としては同じ値。Rust（serde_json）はエスケープしないので、バイト数がわずかに違う
+- ローカルの簡易確認：`PHP_CLI_SERVER_WORKERS=16 php artisan serve` に、人気イベント（定員 100）へ 150 件を 16 並列で送ると、201 が 100 件、409 が 50 件で、定員超過 0 件だった
