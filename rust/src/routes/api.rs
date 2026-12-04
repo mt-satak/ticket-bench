@@ -1,7 +1,8 @@
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::http::handlers::{events, ticket_qr, tickets};
+use crate::http::handlers::{bench_jobs, bench_resets, events, ticket_qr, tickets};
+use crate::http::middleware::ensure_bench_token;
 
 pub fn routes(route: &mut Router) {
     route.get("/events", events::index);
@@ -11,6 +12,12 @@ pub fn routes(route: &mut Router) {
 
     route.get("/health", async || Json(json!({ "status": "ok" })));
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
+
+    route.prefix("/bench").middleware(ensure_bench_token).group(|route| {
+        route.post("/reset", bench_resets::store);
+        route.post("/enqueue", bench_jobs::store);
+        route.get("/queue", bench_jobs::index);
+    });
 
     route.fallback(async || laravel::abort(404));
 }

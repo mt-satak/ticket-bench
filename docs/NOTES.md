@@ -142,3 +142,13 @@
 - `spawn_blocking` に逃がす版を足し、環境変数 `QR_SPAWN_BLOCKING`（既定値 false）で切り替えるようにした。URL は同じなので PHP 版と API はそろったまま、Laravel Cloud では環境変数を変えて再起動するだけで両方を測れる。設定は src/config/bench.rs の `Bench` セクション（`#[derive(Section)]`、`#[env("QR_SPAWN_BLOCKING", default = false)]`）で、ハンドラーは `Section<Bench>` で受け取る
 - Tokio の `tokio::task::spawn_blocking` ではなく、Laravel Rust の `laravel::task::spawn_blocking` を使った。アプリのコンテキストとトレースのスパンを引き継ぐ以外は同じ
 - 両方のモードで同じ PNG（MD5 一致）が返ることを確認した
+
+## Rust 版（計測用エンドポイント）
+
+- ガードは `#[middleware]` の `ensure_bench_token`。ミドルウェアもハンドラーと同じく `Section<Bench>` を引数で受け取れる。`BENCH_TOKEN` は Bench セクションの `Option<String>` で、未設定か空なら None → 404、`X-Bench-Token` と一致しなければ 403。比較は `subtle` クレートの `ct_eq`（一定時間の比較。PHP 版の `hash_equals` に当たる。Laravel Rust も内部で同じクレートを使っているが、公開されたヘルパーはなかった）
+- ハンドラーは同梱スキルの「CRUD の動詞に合わない操作はサブリソースにする」に従い、`bench_resets::store`（POST /bench/reset）、`bench_jobs::store`（POST /bench/enqueue）、`bench_jobs::index`（GET /bench/queue）にした。PHP 版は BenchController の reset / enqueue / queue
+- reset は `db::default_connection()?.schema().without_foreign_key_constraints(..)` の中で 6 つのテーブル（tickets、events、jobs、job_batches、job_batch_jobs、failed_jobs）を TRUNCATE し、`seed_bench_data()` を呼ぶ。1 つの接続の上で行うので、接続プールでも外部キーのチェックを外した状態が保たれる
+- enqueue は `queue::bulk(jobs)`。database ドライバーは 500 行ずつ INSERT する（PHP 版は 1,000 件ずつにした）
+- `#[middleware]` は関数名と同じ名前の struct を生成するので、同じ名前のモジュール（ファイル）にすると E0255 になる。モジュールは bench_token.rs にした
+- 403 の本文、入力エラーの 422 の文言、件数、reset でジョブが消えることまで PHP 版と同じだった。**契約テストが Rust 版でも 10 / 10 PASS**（プランのステップ 4 の完了条件の片方）
+- ローカルの参考値：enqueue 10,000 件は Rust 版（デバッグビルド）0.8 秒、PHP 版（artisan serve）2.0 秒。Rust 版のワーカー（`--concurrency=4`、デバッグビルド）で 1,000 件の消化は 5 秒、失敗 0
