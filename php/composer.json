@@ -9,6 +9,7 @@
         "php": "^8.3",
         "endroid/qr-code": "^6.2",
         "laravel/framework": "^13.17",
+        "laravel/octane": "^2.26",
         "laravel/tinker": "^3.0"
     },
     "require-dev": {

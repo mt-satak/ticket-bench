@@ -45,3 +45,12 @@
 - reset は `Schema::withoutForeignKeyConstraints()` の中で tickets・events・jobs・job_batches・failed_jobs を TRUNCATE し、SeedBenchData を呼ぶ
 - enqueue は `Queue::bulk()` で 1,000 件ずつ 1 回の INSERT にまとめた。1 件ずつ dispatch すると 10,000 回 INSERT することになる。jobs は 6 列なので、1 文に 10,922 件を超えて入れるとプレースホルダーの上限（65,535）を超える。Rust 版も「まとめて INSERT」にそろえるか、違いを記録する。count は 1〜100,000（範囲外は 422）。チケットが 0 件なら 409（プランに指定なし）
 - ローカルの目安：enqueue 10,000 件は約 2.2 秒（php artisan serve）。1 ワーカー（`queue:work`）で 10,000 件の消化は 165 秒（1 件約 16ms、失敗 0、log に 10,000 通、4.6MB）
+
+## PHP 版（Octane）
+
+- `composer require laravel/octane`（v2.26.0）と `php artisan octane:install --server=frankenphp` で入った。FrankenPHP のバイナリ（206MB）は php/ 直下にダウンロードされ、php/.gitignore に `frankenphp` などが自動で追記された
+- **ダウンロードされた FrankenPHP v1.14.1 は PHP 8.6.0 を内蔵していた**（Caddy v2.11.9）。プランの「PHP 8.5 固定」と食い違うが、ローカルの Octane は動作確認だけに使い、性能の数値は Laravel Cloud（PHP 8.5 のランタイム）でだけ取るので、8.6 のまま使うことにした（利用者の判断）。gd / pdo_mysql / intl は内蔵されている
+- config/octane.php のサーバーの既定値が roadrunner だったので frankenphp にした。.env.example にも `OCTANE_SERVER=frankenphp` を足した
+- アプリ側はリクエストをまたぐ状態（static プロパティやシングルトンにリクエストの値）を持っていないので、コードの変更は不要だった
+- `php artisan octane:start --server=frankenphp --workers=4` で、読み取り・申し込み（201 / 422 / 409）・QR・/api/bench/* が FPM 相当（artisan serve）と同じ結果になった。人気イベントに 150 件を 16 並列で送り、201 が 100 件・409 が 50 件・定員超過 0 件
+- ローカルの目安：QR 1 枚の応答は Octane で 11ms 前後、artisan serve で 30ms 前後。Laravel の起動処理がリクエストごとに走らない分の差
