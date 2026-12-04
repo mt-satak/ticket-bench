@@ -41,3 +41,7 @@
 - 応答には Laravel 標準の `Cache-Control: no-cache, private` が付く
 - テストは tests/Feature/ReserveTicketTest.php の 3 本（test_rejects_when_sold_out / test_rejects_duplicate_email / test_dispatches_mail_job_on_success）。Rust 版も同じ名前にする。ReserveTicket から定員の条件やジョブの dispatch を消すと、対応するテストが落ちることを確認した
 - RefreshDatabase のテスト用トランザクションの中でも、afterCommit のジョブはアプリ側のトランザクションのコミットで積まれる（Laravel がテスト用のトランザクションを数えない）。Queue::fake() でも 1 件として記録された
+- 計測用エンドポイントは EnsureBenchToken ミドルウェアでガードする。トークンは config/bench.php 経由で読む（Laravel Cloud では config:cache されるので env() を直接呼ばない）。比較は hash_equals。未設定は 404 `{"message":"Not Found"}`、不一致は 403 `{"message":"Forbidden"}`（403 の本文はプランに指定がないので、404 と同じ形にした）
+- reset は `Schema::withoutForeignKeyConstraints()` の中で tickets・events・jobs・job_batches・failed_jobs を TRUNCATE し、SeedBenchData を呼ぶ
+- enqueue は `Queue::bulk()` で 1,000 件ずつ 1 回の INSERT にまとめた。1 件ずつ dispatch すると 10,000 回 INSERT することになる。jobs は 6 列なので、1 文に 10,922 件を超えて入れるとプレースホルダーの上限（65,535）を超える。Rust 版も「まとめて INSERT」にそろえるか、違いを記録する。count は 1〜100,000（範囲外は 422）。チケットが 0 件なら 409（プランに指定なし）
+- ローカルの目安：enqueue 10,000 件は約 2.2 秒（php artisan serve）。1 ワーカー（`queue:work`）で 10,000 件の消化は 165 秒（1 件約 16ms、失敗 0、log に 10,000 通、4.6MB）
