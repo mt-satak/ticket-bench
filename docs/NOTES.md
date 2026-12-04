@@ -152,3 +152,11 @@
 - `#[middleware]` は関数名と同じ名前の struct を生成するので、同じ名前のモジュール（ファイル）にすると E0255 になる。モジュールは bench_token.rs にした
 - 403 の本文、入力エラーの 422 の文言、件数、reset でジョブが消えることまで PHP 版と同じだった。**契約テストが Rust 版でも 10 / 10 PASS**（プランのステップ 4 の完了条件の片方）
 - ローカルの参考値：enqueue 10,000 件は Rust 版（デバッグビルド）0.8 秒、PHP 版（artisan serve）2.0 秒。Rust 版のワーカー（`--concurrency=4`、デバッグビルド）で 1,000 件の消化は 5 秒、失敗 0
+
+## Rust 版（テスト）
+
+- テストは rust/tests/reserve_ticket.rs の 3 本で、名前は PHP 版とそろえた（test_rejects_when_sold_out / test_rejects_duplicate_email / test_dispatches_mail_job_on_success）。中身も PHP 版と同じ観点（409 と exact JSON、422 と exact JSON とロールバック、ジョブが 1 件で中身が作られたチケット）
+- 3 本とも 1 回で通った。`queue::fake()` は「トランザクションのコミット後にだけ記録する」とドキュメントにあるが、テストを包むトランザクションの中でも記録された（PHP 版と同じく、テスト用のトランザクションは数えない）
+- reserve_ticket から定員の条件・ジョブの dispatch・重複の 422 への変換をそれぞれ外すと、対応するテストが落ちることを確認した
+- テストは並列に走り、`refresh_database` がテストごとに DB のコピー（ticket_rust_test_1〜3）を使う。`cargo test` 全体（5 本）は、ビルド済みなら 2 秒
+- **プランのステップ 4 の完了条件（`cargo test` が通る、contract_test.sh で PHP と同じ結果）をすべて満たした**

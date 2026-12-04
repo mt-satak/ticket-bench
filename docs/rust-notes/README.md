@@ -13,4 +13,5 @@ rust/ のコミットごとに、使った Rust の考え方を PHP / Laravel �
 | 07 | [self の受け取り方と clone](07-self-and-clone.md) | b576249 |
 | 08 | [async / await と Tokio](08-async-await-and-tokio.md) | 76b279a |
 | 09 | [spawn_blocking と move クロージャ](09-spawn-blocking.md) | 32e4528 |
-| 10 | [Option と let-else](10-option-and-let-else.md) | （コミット後に記入） |
+| 10 | [Option と let-else](10-option-and-let-else.md) | ec99e26 |
+| 11 | [Rust のテストと PHPUnit の違い](11-testing.md) | （コミット後に記入） |
