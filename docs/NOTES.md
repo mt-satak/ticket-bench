@@ -177,3 +177,9 @@
 - **macOS の bash 3.2 の落とし穴**：`set -u` のもとで `"...（pending=$pending）"` と書くと、全角の「）」のバイトまで変数名の一部として読まれ、`pending�: unbound variable` で落ちた。変数の直後に全角文字が来るときは `${pending}` と囲む
 - ワーカーの並行数のそろえ方に注意。PHP の `queue:work` は 1 プロセスで 1 件ずつ処理するので、並行数 N にするにはプロセスを N 個起動する。Rust は 1 プロセスで `queue:work --concurrency=N`。Laravel Cloud で「同じ並行数」にするときは、この違いを踏まえて設定し、設定内容を記録する
 - ローカルで、Rust 版（デバッグビルド、`--concurrency=4`）と PHP 版（`queue:work` 1 プロセス）に流して動くことを確認した（数値は記録しない）
+
+## デプロイの準備
+
+- Laravel Cloud の Rust アプリのビルドは `cargo build --release` と `npm ci && npm run build`、デプロイコマンドは `<バイナリ名> migrate --force`（Laravel Rust の docs/deployment.md）。このプロジェクトのバイナリ名はパッケージ名の `rust`
+- ローカル（Apple M1）での参考値：Rust のリリースビルドは依存クレートを含めて 5 分 52 秒、バイナリは 36.8MB（strip なし）。Rust 版のフロントエンド（Inertia + React）は `npm ci && npm run build` で 27 秒
+- PHP 版は雛形を `--no-node` で作ったため package-lock.json がなく、`npm ci` が失敗した（ロックファイル必須）。トップページの welcome ビューが `@vite` を使うので、Cloud でもフロントエンドのビルドが要る。`npm install` で package-lock.json を作ってコミットし、`npm ci && npm run build`（7 秒）が通ることを確認した。Rust 版と同じく、どちらもフロントエンドをビルドする条件にそろえる
