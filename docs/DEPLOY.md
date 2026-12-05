@@ -274,7 +274,17 @@ ssh ... 'cd ticket-bench && tar czf - results/*-rust.*' | tar xzf -
    - **2. 申し込み殺到**：`k6/02_rush.js`。201 がちょうど 100 件でなければ k6 が失敗する。DB に外から接続できるなら `scripts/check_capacity.sql` も流して 0 行を確かめる
    - **3. QR**：`k6/03_qr.js`。Rust は `QR_SPAWN_BLOCKING=false` と `true` の 2 回（`true` は `qr-rust-blocking.json`）。切り替えたら再デプロイする
    - **4. キュー**：`OUT=results/queue-<構成>.json scripts/queue_bench.sh "$BASE_URL" 10000`。終わったらログでジョブの失敗が 0 件か確かめる
-   - **5. 起動**：Pro のコンピュートは休止できない。計測するときだけ、そのアプリを `flex-2gb` にして Scale to zero を有効にし、眠らせてから最初のリクエストの時間を測る。終わったら Pro に戻す（コンピュートのサイズが変わる点は記事に明記する）
+   - **5. 起動**：Pro のコンピュートは休止できない。計測するときだけ、そのアプリを `flex-2gb` にして Scale to zero を有効にし、眠らせてから最初のリクエストの時間を測る。終わったら Pro に戻す（コンピュートのサイズが変わる点は記事に明記する）。負荷はかけないので、自宅から流してよい
+     ```sh
+     # Flex 2GB にして、1 分リクエストがなければ休止（設定は再デプロイで反映される）
+     cloud instance:update <INSTANCE_ID> --size=flex-2gb --scale-to-zero=1 --force
+     cloud deploy <アプリ> production
+     # 休止（メトリクスの replicaCount が 0）を確かめてから /api/health を送る。3 回くり返す
+     scripts/startup_bench.sh rust <URL> <ENV_ID> 3
+     # Pro に戻す（休止を有効にしたままでは Pro のサイズにできないので、休止のオフと同じコマンドで変える）
+     cloud instance:update <INSTANCE_ID> --scale-to-zero=false --size=pro.m-1vcpu-4gb --force
+     cloud deploy <アプリ> production
+     ```
 4. 負荷時のメモリは、Cloud の **Monitoring → Metrics**（または `cloud environment:metrics`）で、各シナリオの時間帯の値を控える
 5. 環境の設定にリクエストのタイムアウト **20 秒**（`timeout: 20`、3 環境とも既定値）がある。高負荷で 20 秒を超えたリクエストは Cloud 側で打ち切られるので、殺到や QR の結果を読むときに考慮する
 6. Cloud の Rust のビルドは `release profile [optimized + debuginfo]` で、ローカル（`[optimized]`）と違いデバッグ情報が入る。デプロイ物のサイズを比べるときに注意する

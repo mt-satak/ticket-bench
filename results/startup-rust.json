@@ -1,0 +1,24 @@
+{
+  "config": "rust",
+  "rounds": 3,
+  "statuses_ok": true,
+  "cold_after_tls_seconds": [
+    0.281,
+    0.253,
+    0.226
+  ],
+  "warm_after_tls_seconds": [
+    0.067,
+    0.064,
+    0.058,
+    0.056,
+    0.058,
+    0.138,
+    0.061,
+    0.072,
+    0.057
+  ],
+  "cold_median": 0.253,
+  "warm_median": 0.061,
+  "wake_seconds_median": 0.192
+}

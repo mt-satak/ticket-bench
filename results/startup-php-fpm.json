@@ -1,0 +1,24 @@
+{
+  "config": "php-fpm",
+  "rounds": 3,
+  "statuses_ok": true,
+  "cold_after_tls_seconds": [
+    0.895,
+    0.871,
+    0.834
+  ],
+  "warm_after_tls_seconds": [
+    0.131,
+    0.047,
+    0.059,
+    0.048,
+    0.049,
+    0.053,
+    0.059,
+    0.056,
+    0.05
+  ],
+  "cold_median": 0.871,
+  "warm_median": 0.053,
+  "wake_seconds_median": 0.818
+}
