@@ -1,0 +1,73 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: ./k6/02_rush.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 500 max VUs, 2m30s max duration (incl. graceful stop):
+              * rush: 1 iterations for each of 500 VUs (maxDuration: 2m0s, gracefulStop: 30s)
+
+
+running (0m00.9s), 488/500 VUs, 12 complete and 0 interrupted iterations
+rush   [   2% ] 500 VUs  0m00.6s/2m0s  012/500 iters, 1 per VU
+
+running (0m01.9s), 424/500 VUs, 76 complete and 0 interrupted iterations
+rush   [  15% ] 500 VUs  0m01.6s/2m0s  076/500 iters, 1 per VU
+
+running (0m02.9s), 227/500 VUs, 273 complete and 0 interrupted iterations
+rush   [  55% ] 500 VUs  0m02.6s/2m0s  273/500 iters, 1 per VU
+
+running (0m03.9s), 001/500 VUs, 499 complete and 0 interrupted iterations
+rush   [ 100% ] 500 VUs  0m03.6s/2m0s  499/500 iters, 1 per VU
+time="2026-12-05T04:05:41Z" level=info msg="event 1 remaining after the rush: 0 (expected 0)" source=console
+
+
+  █ THRESHOLDS 
+
+    tickets_created
+    ✓ 'count==100' count=100
+
+    tickets_unexpected
+    ✓ 'count==0' count=0
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 500     122.322206/s
+    checks_succeeded...: 100.00% 500 out of 500
+    checks_failed......: 0.00%   0 out of 500
+
+    ✓ created or sold out
+
+    CUSTOM
+    tickets_created................: 100    24.464441/s
+    tickets_sold_out...............: 400    97.857765/s
+    tickets_unexpected.............: 0      0/s
+
+    HTTP
+    http_req_duration..............: avg=2.19s min=157.58ms med=2.27s p(90)=3.13s p(95)=3.19s p(99)=3.23s max=3.36s count=502
+      { expected_response:true }...: avg=1.05s min=157.58ms med=1.07s p(90)=1.65s p(95)=1.72s p(99)=1.78s max=1.8s  count=102
+    http_req_failed................: 79.68% 400 out of 502
+    http_reqs......................: 502    122.811495/s
+
+    EXECUTION
+    iteration_duration.............: avg=2.38s min=371.48ms med=2.45s p(90)=3.34s p(95)=3.44s p(99)=3.51s max=3.53s count=500
+    iterations.....................: 500    122.322206/s
+    vus............................: 1      min=1          max=488
+    vus_max........................: 500    min=500        max=500
+
+    NETWORK
+    data_received..................: 2.3 MB 553 kB/s
+    data_sent......................: 999 kB 244 kB/s
+
+
+
+
+running (0m04.1s), 000/500 VUs, 500 complete and 0 interrupted iterations
+rush ✓ [ 100% ] 500 VUs  0m03.6s/2m0s  500/500 iters, 1 per VU

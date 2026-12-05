@@ -1,0 +1,9 @@
+2026-12-05T03:32:46Z	read	start
+2026-12-05T03:42:48Z	read	end exit=0
+2026-12-05T03:43:48Z	rush	start
+2026-12-05T03:43:51Z	rush	end exit=0
+2026-12-05T03:43:51Z	capacity	skipped (cloud CLI がないので、qr の前に scripts/cloud_check_capacity.sh ticket_rust を別のマシンで実行する)
+2026-12-05T03:44:27Z	qr	start
+2026-12-05T03:49:28Z	qr	end exit=0
+2026-12-05T03:50:28Z	queue	start
+2026-12-05T03:54:01Z	queue	end exit=0
