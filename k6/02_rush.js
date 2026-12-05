@@ -3,7 +3,7 @@
 import http from 'k6/http';
 import { check } from 'k6';
 import { Counter } from 'k6/metrics';
-import { BASE, JSON_HEADERS, SUMMARY_TREND_STATS, resetData } from './lib/common.js';
+import { BASE, USER_AGENT, JSON_HEADERS, SUMMARY_TREND_STATS, resetData } from './lib/common.js';
 
 const HOT_EVENT_ID = 1;
 const CAPACITY = 100;
@@ -22,6 +22,7 @@ export const options = {
     tickets_unexpected: ['count==0'],
   },
   summaryTrendStats: SUMMARY_TREND_STATS,
+  userAgent: USER_AGENT,
 };
 
 export function setup() {

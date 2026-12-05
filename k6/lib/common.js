@@ -8,6 +8,9 @@ if (!BASE) {
   throw new Error('BASE_URL is required, e.g. k6 run -e BASE_URL=http://127.0.0.1:8000 k6/01_read.js');
 }
 
+// Laravel Cloud's WAF may flag a default library User-Agent, so identify the benchmark explicitly.
+export const USER_AGENT = 'ticket-bench-k6/1.0 (+https://github.com/mt-satak/ticket-bench)';
+
 export const JSON_HEADERS = { 'Content-Type': 'application/json', Accept: 'application/json' };
 
 // Resets the database to the seed before a scenario. Skipped (with a warning) when BENCH_TOKEN is not set.

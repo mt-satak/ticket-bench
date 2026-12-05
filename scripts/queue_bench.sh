@@ -22,6 +22,9 @@
 # 必要なもの: curl, jq, perl（ミリ秒の時刻を取るため）
 set -u
 
+# Laravel Cloud の WAF はライブラリの既定の User-Agent を弾くことがあるので、明示する
+USER_AGENT='ticket-bench-scripts/1.0 (+https://github.com/mt-satak/ticket-bench)'
+
 BASE_URL="${1:-${BASE_URL:-}}"
 BASE_URL="${BASE_URL%/}"
 COUNT="${2:-${COUNT:-10000}}"
@@ -40,7 +43,7 @@ now() { perl -MTime::HiRes=time -e 'printf "%.3f\n", time'; }
 seconds_between() { awk -v a="$1" -v b="$2" 'BEGIN { printf "%.1f", b - a }'; }
 
 api() {
-  curl -sS -H "X-Bench-Token: $BENCH_TOKEN" -H 'Accept: application/json' "$@"
+  curl -sS -A "$USER_AGENT" -H "X-Bench-Token: $BENCH_TOKEN" -H 'Accept: application/json' "$@"
 }
 
 fail() {

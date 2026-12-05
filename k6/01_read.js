@@ -2,7 +2,7 @@
 // ramping from 50 to 2,000 requests per second over 10 minutes (docs/PLAN.md).
 import http from 'k6/http';
 import { check } from 'k6';
-import { BASE, SUMMARY_TREND_STATS, randomInt, rampingLoad, resetData } from './lib/common.js';
+import { BASE, USER_AGENT, SUMMARY_TREND_STATS, randomInt, rampingLoad, resetData } from './lib/common.js';
 
 const load = rampingLoad({
   start: Number(__ENV.START_RATE || 50),
@@ -17,6 +17,7 @@ export const options = {
   scenarios: { read: load.scenario },
   thresholds: load.thresholds,
   summaryTrendStats: SUMMARY_TREND_STATS,
+  userAgent: USER_AGENT,
 };
 
 export function setup() {
