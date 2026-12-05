@@ -14,7 +14,7 @@ class TicketQrController extends Controller
     /**
      * チケットコードの QR 画像（300×300 の PNG、誤り訂正レベル M）。
      *
-     * CPU 処理の計測用なので、キャッシュせず毎回生成する。
+     * CPU 処理の計測用なので、キャッシュせず毎回生成する（CDN にもキャッシュさせない）。
      */
     public function show(Ticket $ticket): Response
     {
@@ -28,6 +28,10 @@ class TicketQrController extends Controller
 
         $png = (new PngWriter)->write($qrCode)->getString();
 
-        return response($png, 200, ['Content-Type' => 'image/png']);
+        // .png で終わる URL は Laravel Cloud の CDN が拡張子でキャッシュしうるので、明示的に止める
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            'Cache-Control' => 'no-store',
+        ]);
     }
 }
