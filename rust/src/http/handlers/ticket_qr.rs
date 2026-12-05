@@ -22,7 +22,8 @@ pub async fn show(ticket: Ticket, bench: Section<Bench>) -> laravel::Result<Resp
         qr_png(&data)?
     };
 
-    Ok(png.with_header("content-type", "image/png"))
+    // A URL ending in .png may be cached by Laravel Cloud's CDN, so opt out explicitly...
+    Ok(png.with_headers([("content-type", "image/png"), ("cache-control", "no-store")]))
 }
 
 fn qr_png(data: &str) -> laravel::Result<Vec<u8>> {

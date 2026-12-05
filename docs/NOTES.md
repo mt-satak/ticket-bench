@@ -177,3 +177,24 @@
 - **macOS の bash 3.2 の落とし穴**：`set -u` のもとで `"...（pending=$pending）"` と書くと、全角の「）」のバイトまで変数名の一部として読まれ、`pending�: unbound variable` で落ちた。変数の直後に全角文字が来るときは `${pending}` と囲む
 - ワーカーの並行数のそろえ方に注意。PHP の `queue:work` は 1 プロセスで 1 件ずつ処理するので、並行数 N にするにはプロセスを N 個起動する。Rust は 1 プロセスで `queue:work --concurrency=N`。Laravel Cloud で「同じ並行数」にするときは、この違いを踏まえて設定し、設定内容を記録する
 - ローカルで、Rust 版（デバッグビルド、`--concurrency=4`）と PHP 版（`queue:work` 1 プロセス）に流して動くことを確認した（数値は記録しない）
+
+## デプロイの準備
+
+- Laravel Cloud の Rust アプリのビルドは `cargo build --release` と `npm ci && npm run build`、デプロイコマンドは `<バイナリ名> migrate --force`（Laravel Rust の docs/deployment.md）。このプロジェクトのバイナリ名はパッケージ名の `rust`
+- ローカル（Apple M1）での参考値：Rust のリリースビルドは依存クレートを含めて 5 分 52 秒、バイナリは 36.8MB（strip なし）。Rust 版のフロントエンド（Inertia + React）は `npm ci && npm run build` で 27 秒
+- PHP 版は雛形を `--no-node` で作ったため package-lock.json がなく、`npm ci` が失敗した（ロックファイル必須）。トップページの welcome ビューが `@vite` を使うので、Cloud でもフロントエンドのビルドが要る。`npm install` で package-lock.json を作ってコミットし、`npm ci && npm run build`（7 秒）が通ることを確認した。Rust 版と同じく、どちらもフロントエンドをビルドする条件にそろえる
+- Laravel Cloud はすべての通信を Cloudflare のエッジに通し、拡張子でキャッシュするファイルがある（調査した公式ドキュメントによる）。QR の URL は `.png` で終わるので、エッジでキャッシュされると「毎回生成」の計測にならない。PHP 版は Laravel 標準の `Cache-Control: no-cache, private` が付くが、Rust 版の QR には Cache-Control がなかった。両方の QR に `Cache-Control: no-store` を明示的に付けた（PHP 版は Symfony が `private` を足して `no-store, private`）。JSON の API は、PHP 版だけ `no-cache, private` が付き、Rust 版は付かない。拡張子のない URL は既定ではキャッシュされないはずなので、デプロイ後に `cf-cache-status` で確かめる
+- Laravel Cloud の WAF（Cloudflare の OWASP ルール）は、ライブラリの既定の User-Agent を弾くことがあると公式ドキュメントにある。k6 の 3 シナリオ（`userAgent` オプション）と、curl を使う contract_test.sh・queue_bench.sh（`-A`）に、`ticket-bench-k6/1.0` / `ticket-bench-scripts/1.0` で始まる User-Agent を付けた
+
+## Laravel Cloud の調査（2026-12-05）と決めたこと
+
+公式ドキュメント（https://laravel.com/cloud/docs ）を読んで分かった、プランの前提との食い違いと、利用者が決めたこと。手順は docs/DEPLOY.md。
+
+- 1 vCPU / 4GB は Pro クラス（`pro.m-1vcpu-4gb`）で、Growth プラン以上が必要。Starter は Flex（最大 1 vCPU / 2GB）だけで、スケールなし・Worker cluster なし。MySQL も 4GB は `mysql-pro-4gb`（Growth 以上）。→ **Growth で Pro 4GB にする**（利用者の判断）。Pro は休止しないので、プランの「DB の scale to zero を切る」は不要になり、シナリオ 5（休止からの起動）は一時的に Flex に切り替えて測る
+- CLI は「リポジトリ＋ルートディレクトリ」でアプリを見分けるので、同じ `php/` から 2 つのアプリを作れるかは分からない（ダッシュボードでの可否は未記載）。→ **まず 2 アプリをダッシュボードで試し、だめなら 1 アプリに環境を 2 つ作る**（利用者の判断）。どちらでも DB は `ticket_php_fpm` と `ticket_php_octane` に分ける（共有すると、計測していない側のワーカーが計測中のジョブを取る）
+- キューワーカーの並行数は **4**（利用者の判断）。PHP は Queue workers を 4 プロセス、Rust は Custom worker で `rust queue:work --concurrency=4` を 1 プロセス（組み込みの Queue workers は並行数を指定できない）
+- PHP は新しい環境の既定が 8.6 なので、8.5 を明示的に選ぶ
+- Rust アプリには `DATABASE_URL` だけが入り、`DB_CONNECTION` は入らない（予想どおり。手で `mysql` を設定する）
+- Cloud は Rust に `LOG_CHANNEL=laravel-cloud-socket` を入れる。PHP の既定は未記載。ログの書き込みの条件をそろえるため、両方 `LOG_CHANNEL=stderr` にする。さらに、PHP の log メーラーは debug レベルで書く（ローカルの laravel.log でも `local.DEBUG`）ので、Cloud の既定の `LOG_LEVEL=info` ではメールがログに出ない。Rust は info で書くので出る。PHP だけ `LOG_LEVEL=debug` にして、両方ともメールをログに書く条件にそろえる
+- Octane の既定のワーカー数は FPM の 3 分の 1（4GB で FPM 約 136、Octane 約 45。私の計算）。Rust の DB 接続プールの既定は 10。どれもフレームワーク（と Cloud）の既定のまま変えずに記録する
+- Growth の Basic rate limiting（有効にすると 1 IP あたり毎分 100）と Under Attack Mode は、計測では必ずオフにする

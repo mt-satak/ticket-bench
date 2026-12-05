@@ -10,6 +10,9 @@
 # 必要なもの: curl, jq
 set -u
 
+# Laravel Cloud の WAF はライブラリの既定の User-Agent を弾くことがあるので、明示する
+USER_AGENT='ticket-bench-scripts/1.0 (+https://github.com/mt-satak/ticket-bench)'
+
 BASE_URL="${1:-${BASE_URL:-}}"
 BASE_URL="${BASE_URL%/}"
 if [ -z "$BASE_URL" ] || [ -z "${BENCH_TOKEN:-}" ]; then
@@ -33,7 +36,7 @@ BODY="$TMP/body"
 # 結果は STATUS、CTYPE、$BODY に入る
 request() {
   local method="$1" path="$2" data="${3:-}"
-  local args=(-s -o "$BODY" -w '%{http_code} %{content_type}' -X "$method"
+  local args=(-s -o "$BODY" -w '%{http_code} %{content_type}' -X "$method" -A "$USER_AGENT"
     -H 'Accept: application/json' -H "X-Bench-Token: $BENCH_TOKEN")
   if [ -n "$data" ]; then
     args+=(-H 'Content-Type: application/json' --data "$data")
