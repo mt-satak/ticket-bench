@@ -1,0 +1,24 @@
+{
+  "config": "php-octane",
+  "rounds": 3,
+  "statuses_ok": true,
+  "cold_after_tls_seconds": [
+    0.783,
+    0.807,
+    0.678
+  ],
+  "warm_after_tls_seconds": [
+    0.196,
+    0.111,
+    0.103,
+    0.109,
+    0.129,
+    0.119,
+    0.112,
+    0.17,
+    0.109
+  ],
+  "cold_median": 0.783,
+  "warm_median": 0.112,
+  "wake_seconds_median": 0.671
+}
