@@ -104,10 +104,11 @@ echo "after_enqueue:  ${after_s}s"
 echo "total:          ${total_s}s  <- 記録用の表に載せる値"
 
 if [ -n "${OUT:-}" ]; then
-  jq -n --arg base_url "$BASE_URL" --argjson count "$COUNT" \
+  # URL は公開リポジトリに載せないので保存しない（ファイル名で構成が分かる）
+  jq -n --argjson count "$COUNT" \
     --argjson enqueue "$enqueue_s" --argjson after "$after_s" --argjson total "$total_s" \
     --arg measured_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    '{base_url: $base_url, count: $count, enqueue_seconds: $enqueue,
+    '{count: $count, enqueue_seconds: $enqueue,
       after_enqueue_seconds: $after, total_seconds: $total, measured_at: $measured_at}' > "$OUT"
   echo "saved: $OUT"
 fi
