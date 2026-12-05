@@ -198,3 +198,17 @@
 - Cloud は Rust に `LOG_CHANNEL=laravel-cloud-socket` を入れる。PHP の既定は未記載。ログの書き込みの条件をそろえるため、両方 `LOG_CHANNEL=stderr` にする。さらに、PHP の log メーラーは debug レベルで書く（ローカルの laravel.log でも `local.DEBUG`）ので、Cloud の既定の `LOG_LEVEL=info` ではメールがログに出ない。Rust は info で書くので出る。PHP だけ `LOG_LEVEL=debug` にして、両方ともメールをログに書く条件にそろえる
 - Octane の既定のワーカー数は FPM の 3 分の 1（4GB で FPM 約 136、Octane 約 45。私の計算）。Rust の DB 接続プールの既定は 10。どれもフレームワーク（と Cloud）の既定のまま変えずに記録する
 - Growth の Basic rate limiting（有効にすると 1 IP あたり毎分 100）と Under Attack Mode は、計測では必ずオフにする
+
+## Laravel Cloud へのデプロイ（2026-12-05）
+
+- 3 環境（ticket-rust、ticket-php-fpm、ticket-php-octane）を東京リージョンに作り、すべて `/api/health` が 200、契約テスト 10 / 10 PASS、`cf-cache-status: BYPASS`。**プランのステップ 6 の完了条件を満たした**。MySQL は `ticket_bench`（Laravel MySQL 8.4、Pro 4 GiB・1 vCPU、作成画面の表示で $56.60/月）
+- Rust：ビルドのログに `Using Rust 1.100.1 from rust-toolchain.toml`。モノレポのサブディレクトリの `rust-toolchain.toml` も読まれた。最初のデプロイは cargo のリリースビルドが 1 分 02 秒（ビルドコマンド全体 76 秒、アップロード 20.5 秒、デプロイ全体 2 分 46 秒）。2 回目は依存クレートのキャッシュでビルド 16 秒・全体 1 分 16 秒。ローカルの M1（5 分 52 秒）よりかなり速い。Cloud のビルドは `release profile [optimized + debuginfo]` で、ローカルと違いデバッグ情報が入る
+- Rust の最初のデプロイは、DB と `DB_CONNECTION` を設定する前だったので、`/api/events` が `database connection 'postgres' isn't defined` の 500 になった（予想どおり。設定後は解消）
+- Cloud 上の Rust 版の JSON には `cache-control: no-cache, private` が付いていた（ローカルでは付かない。Cloud 側で足している）
+- PHP-FPM：ダッシュボードで作ったワーカーが `type: custom`、コマンド `php artisan` だけで登録され、コマンドの一覧を出して終了→再起動を繰り返してジョブが処理されなかった。CLI の `cloud background-process:update` で `php artisan queue:work`（4 プロセス）に直した。組み込みの worker 型は `--sleep` の既定が 10 秒（Laravel は 3 秒）なので、3 環境とも Custom worker で各フレームワークの既定のオプションにそろえた
+- PHP のビルドコマンド：Cloud が最初に入れるのは `composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader`。DEPLOY.md の最初の版の `composer install --no-dev` ではオートローダーの最適化が抜けていたので、FPM も Octane も Cloud の既定に `php artisan optimize` を足したコマンドにそろえた（ビルドのログに `Generating optimized autoload files` と `Caching framework bootstrap, configuration, and metadata`）
+- ticket-php-octane は CLI だけで作った。CLI の `application:create --root-directory=php` で、同じリポジトリ・同じルートディレクトリの 2 つ目のアプリを作れた。Flex から Pro にするには、先に休止（scale to zero）をオフにする必要があった（`Size: The selected size cannot be used in combination with hibernation`）。ログに `FrankenPHP started` が出て、Octane で動いていることを確かめた
+- `LOG_CHANNEL=stderr` は Cloud が入れる `laravel-cloud-socket` の上書きになる（ダッシュボードで「You are overwriting 1 injected variable」と出る）が、標準エラー出力も Cloud の Logs に集まる。Rust のメールは info レベルの構造化ログ 1 件、PHP は debug レベルで、Logs に件名や本文が出ることを確かめた
+- 環境の設定にリクエストのタイムアウト 20 秒がある（3 環境とも既定値）。Firewall の既定では Block path と Browser integrity check が有効、Rate limiting と Under Attack Mode は無効（3 環境とも同じ）
+- 自宅（東京リージョンまで）から `/api/health` を同じ接続で 2 回送ると、2 回目は 0.063 秒。1 回目は TLS の接続確立に 0.77 秒かかる。k6 は接続を使い回すので、計測では主に 2 回目の値が効く
+- Claude Code から `cloud deploy` を実行すると、最初は Claude Code の安全確認（auto モードの判定）で止められた。利用者の判断で、コミットしないローカルの設定 `.claude/settings.local.json` に `Bash(cloud deploy *)` の許可を足した（単独の `cloud deploy ...` にだけ当てはまる）
