@@ -16,4 +16,4 @@ rust/ のコミットごとに、使った Rust の考え方を PHP / Laravel �
 | 10 | [Option と let-else](10-option-and-let-else.md) | ec99e26 |
 | 11 | [Rust のテストと PHPUnit の違い](11-testing.md) | 9592f4e |
 | 12 | [配列とタプル（小さな変更）](12-arrays-and-tuples.md) | 489f224 |
-| 99 | [まとめ：Laravel PHP と Laravel Rust の設計思想の違い](99-summary.md) | （コミット後に記入） |
+| 99 | [まとめ：Laravel PHP と Laravel Rust の設計思想の違い](99-summary.md) | 299a5c9 |
