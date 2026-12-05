@@ -1,0 +1,99 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: ./k6/02_rush.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 500 max VUs, 2m30s max duration (incl. graceful stop):
+              * rush: 1 iterations for each of 500 VUs (maxDuration: 2m0s, gracefulStop: 30s)
+
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+time="2026-12-05T04:27:43Z" level=error msg="unexpected 503: upstream connect error or disconnect/reset before headers. reset reason: connection termination" source=console
+
+running (0m00.9s), 479/500 VUs, 21 complete and 0 interrupted iterations
+rush   [   4% ] 500 VUs  0m00.5s/2m0s  021/500 iters, 1 per VU
+
+running (0m01.9s), 417/500 VUs, 83 complete and 0 interrupted iterations
+rush   [  17% ] 500 VUs  0m01.5s/2m0s  083/500 iters, 1 per VU
+
+running (0m02.9s), 311/500 VUs, 189 complete and 0 interrupted iterations
+rush   [  38% ] 500 VUs  0m02.5s/2m0s  189/500 iters, 1 per VU
+
+running (0m03.9s), 192/500 VUs, 308 complete and 0 interrupted iterations
+rush   [  62% ] 500 VUs  0m03.5s/2m0s  308/500 iters, 1 per VU
+
+running (0m04.9s), 034/500 VUs, 466 complete and 0 interrupted iterations
+rush   [  93% ] 500 VUs  0m04.5s/2m0s  466/500 iters, 1 per VU
+time="2026-12-05T04:27:48Z" level=info msg="event 1 remaining after the rush: 0 (expected 0)" source=console
+
+
+  █ THRESHOLDS 
+
+    tickets_created
+    ✓ 'count==100' count=100
+
+    tickets_unexpected
+    ✗ 'count==0' count=21
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 500    91.955727/s
+    checks_succeeded...: 95.80% 479 out of 500
+    checks_failed......: 4.20%  21 out of 500
+
+    ✗ created or sold out
+      ↳  95% — ✓ 479 / ✗ 21
+
+    CUSTOM
+    tickets_created................: 100    18.391145/s
+    tickets_sold_out...............: 379    69.702441/s
+    tickets_unexpected.............: 21     3.862141/s
+
+    HTTP
+    http_req_duration..............: avg=2.71s min=90.21ms  med=2.84s p(90)=4.15s p(95)=4.22s p(99)=4.27s max=4.52s count=502
+      { expected_response:true }...: avg=1.23s min=173.56ms med=1.23s p(90)=1.84s p(95)=1.92s p(99)=1.98s max=2s    count=102
+    http_req_failed................: 79.68% 400 out of 502
+    http_reqs......................: 502    92.32355/s
+
+    EXECUTION
+    iteration_duration.............: avg=2.9s  min=383.72ms med=3.03s p(90)=4.42s p(95)=4.51s p(99)=4.58s max=4.82s count=500
+    iterations.....................: 500    91.955727/s
+    vus............................: 34     min=34         max=479
+    vus_max........................: 500    min=500        max=500
+
+    NETWORK
+    data_received..................: 2.3 MB 418 kB/s
+    data_sent......................: 996 kB 183 kB/s
+
+
+
+
+running (0m05.4s), 000/500 VUs, 500 complete and 0 interrupted iterations
+rush ✓ [ 100% ] 500 VUs  0m04.8s/2m0s  500/500 iters, 1 per VU
+time="2026-12-05T04:27:48Z" level=error msg="thresholds on metrics 'tickets_unexpected' have been crossed"

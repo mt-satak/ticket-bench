@@ -1,0 +1,9 @@
+2026-12-05T04:16:32Z	read	start
+2026-12-05T04:26:43Z	read	end exit=0
+2026-12-05T04:27:43Z	rush	start
+2026-12-05T04:27:48Z	rush	end exit=99
+2026-12-05T04:27:48Z	capacity	skipped (cloud CLI がないので、qr の前に scripts/cloud_check_capacity.sh ticket_php_fpm を別のマシンで実行する)
+2026-12-05T04:27:55Z	qr	start
+2026-12-05T04:33:02Z	qr	end exit=0
+2026-12-05T04:34:02Z	queue	start
+2026-12-05T04:37:22Z	queue	end exit=0

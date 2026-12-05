@@ -1,0 +1,7 @@
+{
+  "count": 10000,
+  "enqueue_seconds": 0.6,
+  "after_enqueue_seconds": 212.4,
+  "total_seconds": 213.0,
+  "measured_at": "2026-12-05T03:54:01Z"
+}

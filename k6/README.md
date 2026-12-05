@@ -54,6 +54,14 @@ k6 run -e BASE_URL=$BASE_URL -e BENCH_TOKEN=$BENCH_TOKEN \
   --summary-export results/qr-rust.json k6/03_qr.js
 ```
 
+## 追加：/api/health の上限（health_ceiling.js）
+
+プランのシナリオではない追加の確認です。DB も重い処理も使わない `GET /api/health` を、3 分かけて毎秒 100 から 3,000 まで上げます（`rate_bucket` は 100 刻み、データの初期化はしない）。ほかのシナリオの上限がアプリの処理によるものか、その手前（HTTP の受け付けや Laravel Cloud の入口）によるものかを切り分けるために使いました。
+
+```sh
+k6 run -e BASE_URL=$BASE_URL --summary-export results/health-rust.json k6/health_ceiling.js
+```
+
 ## ローカルでの動作確認
 
 時間とレートを小さくして流します。
