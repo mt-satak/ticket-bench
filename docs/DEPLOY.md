@@ -221,10 +221,54 @@ BENCH_TOKEN=... scripts/queue_bench.sh "$BASE_URL" 100
 
 ## 7. 計測（ステップ 7）
 
-詳しいコマンドは k6/README.md にあります。結果は `results/<シナリオ>-<構成>.json` に保存します（構成：`php-fpm`、`php-octane`、`rust`、`rust-blocking`）。
+詳しいコマンドは k6/README.md にあります。結果は `scripts/measure.sh` が `results/<シナリオ>-<構成>.json` に保存します（構成：`php-fpm`、`php-octane`、`rust`、`rust-blocking`。QR を毎秒 2,000 件まで上げた追加の計測は `rust-2000`、`rust-blocking-2000`）。
+
+**k6 は東京リージョンの EC2 から流す。** 自宅から流すと、毎秒 500 件前後で Laravel Cloud の入口（Cloudflare）に自宅の IP が遮断され、30 分ほど cloud CLI やダッシュボードにもつながらなくなった（経緯は NOTES.md「計測：自宅からの k6 が遮断され…」）。
+
+### 7-0. k6 用の EC2（AWS のアカウントと aws CLI の認証は人が行う）
+
+すべてのリソースに `Project=ticket-bench` のタグを付け、計測が終わったら削除する。
+
+```sh
+export AWS_PROFILE=<個人のプロファイル> AWS_REGION=ap-northeast-1
+# キーペア（秘密鍵は ~/.ssh に置き、リポジトリには入れない）
+aws ec2 create-key-pair --key-name ticket-bench-k6 --key-type ed25519 \
+  --tag-specifications 'ResourceType=key-pair,Tags=[{Key=Project,Value=ticket-bench}]' \
+  --query KeyMaterial --output text > ~/.ssh/ticket-bench-k6.pem && chmod 600 ~/.ssh/ticket-bench-k6.pem
+# セキュリティグループ（SSH は自宅の IPv4 からだけ）
+aws ec2 create-security-group --group-name ticket-bench-k6 --description "ticket-bench k6" --vpc-id <デフォルト VPC>
+aws ec2 authorize-security-group-ingress --group-id <SG> --protocol tcp --port 22 --cidr <自宅の IPv4>/32
+# EC2：c7g.xlarge（4 vCPU / 8 GB）、Ubuntu 24.04 arm64、gp3 16 GB
+aws ec2 run-instances --instance-type c7g.xlarge --key-name ticket-bench-k6 --security-group-ids <SG> \
+  --image-id "$(aws ssm get-parameter --name /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id --query Parameter.Value --output text)" \
+  --associate-public-ip-address --metadata-options HttpTokens=required \
+  --block-device-mappings 'DeviceName=/dev/sda1,Ebs={VolumeSize=16,VolumeType=gp3,DeleteOnTermination=true}' \
+  --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=ticket-bench-k6},{Key=Project,Value=ticket-bench}]'
+```
+
+EC2 には、手元と同じ版の k6（GitHub の Releases の `k6-v2.4.0-linux-arm64.tar.gz`、チェックサムを照合）と jq を入れ、`k6/` と `scripts/` だけを送る（macOS の rsync はうまく送れなかったので tar を使う）。
+
+```sh
+COPYFILE_DISABLE=1 tar czf - k6 scripts | ssh -i ~/.ssh/ticket-bench-k6.pem ubuntu@<EC2> 'mkdir -p ticket-bench && tar xzf - -C ticket-bench'
+```
+
+`BENCH_TOKEN` は EC2 のディスクに保存せず、計測のたびに SSH の標準入力で渡す。EC2 には cloud CLI がないので、殺到のあとの定員の確認は手元の Mac で行う（qr と queue は最初にデータを初期化するので、その前に確認する）。
+
+```sh
+# 1. EC2 で読み取りと殺到（SSH が切れても止まらないように setsid で切り離す）
+ssh ... "read -r BENCH_TOKEN; export BENCH_TOKEN; cd ticket-bench; ulimit -n 65535; \
+  nohup setsid scripts/measure.sh rust <URL> ticket_rust read rush > measure.log 2>&1 < /dev/null &" < ~/.ticket-bench-token
+# 2. 手元の Mac で定員の確認（0 行なら OK）
+scripts/cloud_check_capacity.sh ticket_rust > results/capacity-rust.txt
+# 3. EC2 で QR とキュー（1 と同じ形で、シナリオを qr queue にする）
+# 4. 結果を手元に持ってくる
+ssh ... 'cd ticket-bench && tar czf - results/*-rust.*' | tar xzf -
+```
+
+### 7-1. 進め方
 
 1. 計測は 1 アプリずつ行う。ほかのアプリはそのまま置いておく（ワーカーは空のキューを待つだけ）
-2. 自宅から流す場合は、回線の遅延と帯域が結果に混ざるので、「比較のための相対値」として記事に明記する
+2. 応答時間には、EC2 から入口（Cloudflare とプロキシ）を通るぶん（数十 ms）が含まれる。3 構成とも同じ条件
 3. シナリオごとの手順
    - **1. 読み取り**：`k6/01_read.js`
    - **2. 申し込み殺到**：`k6/02_rush.js`。201 がちょうど 100 件でなければ k6 が失敗する。DB に外から接続できるなら `scripts/check_capacity.sql` も流して 0 行を確かめる
@@ -238,6 +282,8 @@ BENCH_TOKEN=... scripts/queue_bench.sh "$BASE_URL" 100
 ## 8. 後片付け
 
 計測が終わったら、3 つのアプリ（環境）と MySQL のクラスタを削除します。プランを Growth のまま残すかどうかも決めます。最後に **Billing** で請求額を確かめます。
+
+AWS の k6 用の EC2、セキュリティグループ、キーペアも削除します（`Project=ticket-bench` のタグで探す）。手元の `~/.ssh/ticket-bench-k6.pem` も消します。
 
 ## 付録：Cloud CLI
 
@@ -291,3 +337,4 @@ cloud deploy ticket-php-octane production
 - **環境変数を足した**：Rust の `DB_CONNECTION=mysql`、両方の `LOG_CHANNEL=stderr`、PHP の `LOG_LEVEL=debug`
 - **PHP 8.5 を明示的に選ぶ**：新しい環境の既定は 8.6
 - **PHP のビルドに `--optimize-autoloader` と `php artisan optimize` を入れる**：本番の Laravel の標準的な最適化。FPM と Octane で同じコマンドにそろえる
+- **k6 は自宅ではなく東京リージョンの EC2 から流す**：自宅からでは Laravel Cloud の入口に遮断された（プランの「アプリと同じリージョンの小さな VM から流す」案を採った）
