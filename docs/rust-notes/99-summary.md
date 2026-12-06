@@ -1,6 +1,6 @@
 # 99. まとめ：Laravel PHP と Laravel Rust の設計思想の違い
 
-同じ仕様のチケット予約 API を、Laravel PHP（PHP-FPM と Octane）と Laravel Rust（0.2.0 ベータ）で作りました。そのうえで、Laravel Cloud の同じ条件（1 vCPU / 4 GB、同じ MySQL）で動かして測りました。この文書は、01〜12 の解説と計測の結果（results/README.md）をもとに、2 つのフレームワークの考え方の違いをまとめたものです。Zenn の記事や LT の下書きにも使います。
+同じ仕様のチケット予約 API を、Laravel PHP（PHP-FPM と Octane）と Laravel Rust（0.2.0 ベータ）で作りました。そのうえで、Laravel Cloud の同じ条件（1 vCPU / 4 GB、同じ MySQL）で動かして測りました。この文書は、01〜12 の解説と計測の結果（results/README.md）をもとに、2 つのフレームワークの考え方の違いをまとめたものです。
 
 ## 1. ひとことで言うと
 
